@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -34,8 +35,8 @@ export function drift<S extends string>(m: FeatureMap<S>, repo: string): string[
 		if (typeof ui === "string" && !existsSync(join(root, ui))) out.push(`missing ui file: ${r.key} -> ${ui}`);
 		const api = r.def.api;
 		if (typeof api === "string") {
-			const hit = Bun.spawnSync({ cmd: ["rg", "-q", "-F", api, root], stdout: "ignore", stderr: "ignore" });
-			if (hit.exitCode !== 0) out.push(`api not found in repo: ${r.key} -> ${api}`);
+			const hit = spawnSync("rg", ["-q", "-F", api, root], { stdio: "ignore" });
+			if (hit.status !== 0) out.push(`api not found in repo: ${r.key} -> ${api}`);
 		}
 	}
 	return out;

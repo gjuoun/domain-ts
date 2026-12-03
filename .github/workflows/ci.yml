@@ -6,7 +6,7 @@ on:
   pull_request:
 
 jobs:
-  test:
+  bun:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -16,3 +16,23 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bunx tsc --noEmit
       - run: bun test
+
+  node:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: bun install --frozen-lockfile
+      - run: bun run build
+      - name: The published artifact runs on Node
+        run: |
+          node dist/cli.js check --map examples/fish-shop.ts
+          node dist/cli.js render --map examples/fish-shop.ts > /dev/null
+          node dist/cli.js query storefront-catalog-filter --map examples/fish-shop.ts > /dev/null
+      - name: The shebang points at node, not bun
+        run: head -1 dist/cli.js | grep -qx '#!/usr/bin/env node'
