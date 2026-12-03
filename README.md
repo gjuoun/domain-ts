@@ -33,13 +33,21 @@ Markdown survives as a *generated view*, never as the source.
 ## Install
 
 ```bash
-bun add -d github:gjuoun/domain-ts
-bunx domain-ts init --repo .
+bun add -d github:gjuoun/domain-ts     # Bun
+npm i -D github:gjuoun/domain-ts       # Node
 ```
 
-`init` writes `docs/features/map.ts` and adds three package scripts. It is idempotent: an existing map is never overwritten (`--force` does), only missing scripts are added.
+`bunx domain-ts init --repo .` (or `npx domain-ts init --repo .`) writes `docs/features/map.ts` and adds three package scripts.
+
+`init` is idempotent: an existing map is never overwritten (`--force` does), only missing scripts are added.
 
 The scaffold fails `features:check` with `empty map: no nodes` until you write the first real node. That is deliberate — an empty map is not a pass, it is "not written yet".
+
+## Runs on Node and Bun
+
+The published artifact is compiled to `dist/` (JS plus `.d.ts`) and uses only `node:` APIs, so it runs on Node ≥ 22.18 and on Bun ≥ 1.3.
+
+One caveat follows from the design: a map is a TypeScript module, so loading it needs a runtime that can read `.ts`. Bun does it natively; Node does it from 22.18, where type stripping is on by default. On an older Node, compile the map first or run the CLI through Bun.
 
 ## The map file
 

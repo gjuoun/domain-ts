@@ -1,4 +1,5 @@
 import { existsSync, mkdirSync } from "node:fs";
+import { readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 
 const TEMPLATE = `import { makeDsl } from "@gjuoun/domain-ts";
@@ -44,19 +45,19 @@ export async function init(repo: string, force = false): Promise<InitResult> {
 	const mapPath = join(dir, "map.ts");
 	if (existsSync(mapPath) && !force) return { mapPath, created: false, scriptsAdded: [] };
 	mkdirSync(dir, { recursive: true });
-	await Bun.write(mapPath, TEMPLATE);
+	await writeFile(mapPath, TEMPLATE);
 
 	const scriptsAdded: string[] = [];
 	const pkgPath = join(root, "package.json");
 	if (existsSync(pkgPath)) {
-		const pkg = JSON.parse(await Bun.file(pkgPath).text()) as { scripts?: Record<string, string> };
+		const pkg = JSON.parse(await readFile(pkgPath, "utf8")) as { scripts?: Record<string, string> };
 		pkg.scripts ??= {};
 		for (const [name, cmd] of Object.entries(SCRIPTS)) {
 			if (pkg.scripts[name]) continue;
 			pkg.scripts[name] = cmd;
 			scriptsAdded.push(name);
 		}
-		if (scriptsAdded.length) await Bun.write(pkgPath, JSON.stringify(pkg, null, 2) + "\n");
+		if (scriptsAdded.length) await writeFile(pkgPath, JSON.stringify(pkg, null, 2) + "\n");
 	}
 	return { mapPath, created: true, scriptsAdded };
 }
