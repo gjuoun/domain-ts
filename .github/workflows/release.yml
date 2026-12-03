@@ -1,0 +1,27 @@
+name: release
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: "Version bump (semver level)"
+        type: choice
+        options: [patch, minor, major]
+        default: patch
+      dry_run:
+        description: "Gates, contract and version only; publish nothing"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  id-token: write
+
+jobs:
+  release:
+    uses: gjuoun/.github/.github/workflows/npm-release.yml@main
+    with:
+      bump: ${{ inputs.bump }}
+      gates-command: "bun run typecheck && bun test"
+      build-command: "bun run build"
+      dry-run: ${{ inputs.dry_run }}
