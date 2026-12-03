@@ -50,5 +50,13 @@
   "sideEffects": false,
   "publishConfig": {
     "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gjuoun/domain-ts.git"
+  },
+  "homepage": "https://github.com/gjuoun/domain-ts#readme",
+  "bugs": {
+    "url": "https://github.com/gjuoun/domain-ts/issues"
   }
 }
