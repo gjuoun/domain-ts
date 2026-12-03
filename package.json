@@ -17,7 +17,9 @@
     "drift": "bun run src/cli.ts drift --map examples/super-web.ts --repo ~/code/gjuoun/super-web",
     "render": "bun run src/cli.ts render --map examples/super-web.ts",
     "test": "bun test",
-    "typecheck": "bunx tsc --noEmit"
+    "typecheck": "bunx tsc --noEmit",
+    "check:fish": "bun run src/cli.ts check --map examples/fish-shop.ts",
+    "render:fish": "bun run src/cli.ts render --map examples/fish-shop.ts"
   },
   "devDependencies": {
     "@types/bun": "latest",

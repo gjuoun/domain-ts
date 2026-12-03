@@ -1,28 +1,73 @@
 # domain-ts
 
-Feature map 写成 TS 领域语言：**嵌套对象派生 key**，三道闸证明地图仍然指着代码。
+Write a feature map as a typed domain language: **nested objects derive the keys**, and three gates prove the map still points at the code.
 
 ```ts
 session: area("Session", {
   ws: feature({
     api: "/ws",
-    expect: "无 id 或 id 非法 → 400；非 ws 请求 → 426；跨源 → 403",
+    expect: "no id or invalid id → 400; a non-ws request → 426; cross-origin → 403",
     children: {
-      protocol: feature({ ui: "src/protocol.ts", fields: ["INPUT", "RESIZE"], expect: "…" }),
+      protocol: feature({
+        ui: "src/protocol.ts",
+        fields: ["INPUT", "RESIZE"],
+        expect: "after a resize frame the PTY reports the new rows and cols",
+      }),
     },
   }),
 }),
 ```
 
-得到 `session-ws` 和 `session-ws-protocol` —— 重复 key 在结构上不可能存在。
+That yields `session-ws` and `session-ws-protocol`. Duplicate keys are impossible by construction — not by convention, by shape.
 
-## 为什么不是 markdown
+## Why not markdown
 
-地图会腐烂，**腐烂的地图比没有地图更危险**（agent 会拿错误前提自信行动）。所以三件事必须成立：
+A map rots, and **a rotten map is worse than no map**: an agent acts confidently on a stale premise. So three things have to hold:
 
-1. **key 由嵌套派生**，不是手写字符串 → 撞名不可能发生
-2. **字段绑符号或可验证指针** → `ui` 指向的文件消失、`api` 在 repo 里搜不到，闸就红
-3. **每个节点有 `expect`** → 记录"应该看到什么"，而不只是"它是什么"
+1. **Keys come from nesting**, not hand-written strings — a collision cannot happen.
+2. **Fields bind to verifiable pointers** — when a `ui` file disappears or an `api` string is no longer in the repo, a gate goes red.
+3. **Every node carries `expect`** — what you should observe, not just what it is.
+
+Markdown survives as a *generated view*, never as the source.
+
+## Install
+
+```bash
+bun add -d github:gjuoun/domain-ts
+bunx domain-ts init --repo .
+```
+
+`init` writes `docs/features/map.ts` and adds three package scripts. It is idempotent: an existing map is never overwritten (`--force` does), only missing scripts are added.
+
+The scaffold fails `features:check` with `empty map: no nodes` until you write the first real node. That is deliberate — an empty map is not a pass, it is "not written yet".
+
+## The map file
+
+```ts
+import { makeDsl } from "@gjuoun/domain-ts";
+
+export const STATUSES = ["live", "gated", "client"] as const;   // vocabulary belongs to the repo
+export const LABELS = { live: "public", gated: "signed in", client: "customer" } as const;
+export const REPO = ".";                                         // pointers resolve against this
+
+const { area, feature, defineMap } = makeDsl(STATUSES);
+
+export const map = defineMap({
+  home: area("Home", {
+    masthead: feature({
+      status: "live",
+      does: "site name and the signed-in entry point",
+      ui: "src/components/Masthead.tsx",
+      at: "/",
+      expect: "signed out, the page shows Sign in; signed in, it shows an avatar menu",
+    }),
+  }),
+});
+```
+
+- `status` vocabulary is per repo. A site with an IDX compliance wall needs `gated` / `client`; a local terminal app needs `live` / `stub`. Never generalise the vocabulary.
+- Segment names are kebab-case (`"tab-bar"`), because the segment *is* a key segment.
+- `ui` / `api` / `at` — at least one per node. `expect` — always.
 
 ## API
 
@@ -31,51 +76,44 @@ import { makeDsl, flatten, type MapKeys, type FeatureMap } from "@gjuoun/domain-
 import { check, drift, render, query } from "@gjuoun/domain-ts/gates";
 ```
 
-一个 map 文件（放在目标 repo 的 `docs/features/map.ts`）：
-
-```ts
-export const STATUSES = ["live", "stub", "debug"] as const;   // 词表按 repo 定义
-export const LABELS = { live: "可用", stub: "占位", debug: "调试面" } as const;
-const { area, feature, defineMap } = makeDsl(STATUSES);
-export const map = defineMap({ /* areas */ });
-```
+`MapKeys<typeof map>` is the union of every key path, computed at the type level, so a reference to a key that does not exist fails typecheck.
 
 ## CLI
 
 ```bash
-bunx domain-ts render --map docs/features/map.ts
-bunx domain-ts check  --map docs/features/map.ts          # 结构闸
-bunx domain-ts drift  --map docs/features/map.ts --repo . # 指针闸
+bunx domain-ts render --map docs/features/map.ts            # markdown view
+bunx domain-ts check  --map docs/features/map.ts            # structure gate
+bunx domain-ts drift  --map docs/features/map.ts --repo .   # pointer gate
 bunx domain-ts query session-ws-protocol --map docs/features/map.ts
 ```
 
-三个闸：`check`（status/does/expect/指针/see）、`drift`（ui 文件存在、api 可搜到）、`tsc`（符号绑定与 key 联合类型）。
+Three gates: `check` (status, `does`, `expect`, pointers, dangling `see`), `drift` (`ui` files exist, `api` strings are still in the repo), `tsc` (symbol bindings and the key union).
 
-## 不属于 SDK 的部分
+## What is not in the SDK
 
-**生成流程**（面试 repo、枚举 surface、写节点、处理 corrections）是 `/jun` skill 的活，不是代码。SDK 只提供契约 + 闸 + 视图。
+The **generation flow** — interviewing the repo, enumerating surfaces, writing nodes, resolving corrections — is judgement, not code. It lives in the `/jun` skill. The SDK only guarantees that a written map never quietly becomes a lie.
 
-## 消费与版本
+## Consuming and versioning
 
-- 开发期：`file:../domain-ts` 或 `bun link`
-- CI：git 依赖（`github:gjuoun/domain-ts`）
-- npm 发布需要 token，未做
-- 0.x：`Def` 形状变更 = major，新增闸 = minor
-## init：往一个 repo 落地
+- Development: `file:../domain-ts` or `bun link`
+- CI: a git dependency (`github:gjuoun/domain-ts`)
+- Not published to npm
+- 0.x: a `Def` shape change is major, a new gate is minor
+
+---
+
+中文版：[README.zh.md](./README.zh.md)
+## Examples
+
+Two, for two different reasons.
+
+**`examples/super-web.ts`** — a real repo ([super-web](https://github.com/gjuoun/super-web), a web terminal). 14 nodes over 4 areas, every pointer resolves against the actual source, so `drift` is a real gate here rather than a demo.
+
+**`examples/fish-shop.ts`** — an ordinary web app: storefront, checkout, account, staff admin, and the API and tables behind them, in one tree. Frontend and backend nodes sit side by side, so the same map answers "what does this page do" and "which endpoint backs it". It has no repo behind it, so `check` applies and `drift` does not — that is the honest split: structure can be shown, pointer validity cannot be faked.
 
 ```bash
-cd <target-repo>
-bun add -d github:gjuoun/domain-ts     # 或 file:../domain-ts
-bunx domain-ts init --repo .           # 写 docs/features/map.ts + 三个 package scripts
+bun run check        # super-web structure
+bun run check:fish   # fish-shop structure
+bun run drift        # super-web pointers
+bun run render:fish  # the fish-shop map as markdown
 ```
-
-`init` 幂等：已有 `docs/features/map.ts` 时拒绝覆盖（`--force` 才盖），只补缺失的 scripts。
-脚手架落地后 `features:check` 会以 `empty map: no nodes` 失败 —— 这是有意的：空地图不是"通过"，是"还没写"。
-
-实测（`/tmp/jun/init-probe`）：`bun add` → `init` → 写一个节点 → `features:check` 输出 `ok: 1 nodes, 1 areas`。
-
-## CI
-
-`.github/workflows/ci.yml`：`bun install --frozen-lockfile` → `bunx tsc --noEmit` → `bun test`。
-
-`drift` 那条测试依赖本机存在 `~/code/gjuoun/super-web`，所以用 `test.skipIf(!existsSync(root))` 在 CI 上跳过 —— 闸本身不跳过，跳过的是示例数据的断言。
