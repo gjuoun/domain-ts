@@ -27,7 +27,8 @@
     "check:fish": "bun run src/cli.ts check --map examples/fish-shop.ts",
     "render:fish": "bun run src/cli.ts render --map examples/fish-shop.ts",
     "build": "tsc -p tsconfig.build.json",
-    "prepublishOnly": "bun run typecheck && bun run build && bun test"
+    "prepublishOnly": "bun run typecheck && bun run build && bun test",
+    "prepare": "echo \"dist is committed; nothing to prepare\""
   },
   "devDependencies": {
     "@types/bun": "latest",
