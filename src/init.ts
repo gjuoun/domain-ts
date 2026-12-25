@@ -9,19 +9,19 @@ const TEMPLATE = `import { makeDsl } from "@gjuoun/domain-ts";
 
 const { area, feature, defineMap } = makeDsl();
 
-// 可选：给这个 repo 的节点加一层自定义字段（profile）。模板见 examples/，
-// 照抄改名即可，不用不用强制——没有 PROFILE 时 gates 只跑 core 字段。
-// export const PROFILE = { entry: { kind: "file", drift: "exists", required: true } } as const;
+// core 只认 entry / dependsOn / expect。其余字段（does、ui、api、kind…）写成
+// 自己的字段类型传给 makeDsl<MyFields>()，可抄 examples/；要 gates 校验或渲染
+// 这些字段，再导出 PROFILE。
+// export const PROFILE = { config: { kind: "symbol", drift: "rg" } } as const;
 
-// 指针（ui / api / at）相对 repo 根目录解析；drift 默认查当前目录，可用 --repo 改。
+// entry 相对 repo 根目录解析；drift 默认查当前目录，可用 --repo 改。
 
 export const map = defineMap({
 	main: area("Main", {
 		// key 由嵌套派生：main-<segment>。段名写 kebab。
 		// home: feature({
 		//   status: "live",
-		//   does: "它做什么，现在时",
-		//   ui: "src/…",
+		//   entry: "src/…",
 		//   expect: "怎么观察它确实工作",
 		// }),
 	}),

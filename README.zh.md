@@ -5,10 +5,10 @@ Feature map 写成 TS 领域语言：**嵌套对象派生 key**，三道闸证�
 ```ts
 session: area("Session", {
   ws: feature({
-    api: "/ws",
+    entry: "src/server.ts",
     expect: "无 id 或 id 非法 → 400；非 ws 请求 → 426；跨源 → 403",
     children: {
-      protocol: feature({ ui: "src/protocol.ts", fields: ["INPUT", "RESIZE"], expect: "…" }),
+      protocol: feature({ entry: "src/protocol.ts", expect: "…" }),
     },
   }),
 }),
@@ -21,7 +21,7 @@ session: area("Session", {
 地图会腐烂，**腐烂的地图比没有地图更危险**（agent 会拿错误前提自信行动）。所以三件事必须成立：
 
 1. **key 由嵌套派生**，不是手写字符串 → 撞名不可能发生
-2. **字段绑符号或可验证指针** → `ui` 指向的文件消失、`api` 在 repo 里搜不到，闸就红
+2. **字段绑符号或可验证指针** → `entry` 指向的文件消失，闸就红
 3. **每个节点有 `expect`** → 记录"应该看到什么"，而不只是"它是什么"
 
 ## API
@@ -42,18 +42,18 @@ export const map = defineMap({ /* areas */ });
 
 ## 扩展 core：PROFILE
 
-core 的 `Def` 故意留小。repo 用一份 PROFILE 数据给节点加自有字段，gates 读它来校验、drift 和渲染这些字段：
+core 只认三个字段：`entry`（每个节点必填，指到代码入口）、`dependsOn`、`expect`。其余字段（`does`、`ui`、`api`、`kind`、`test`…）是 repo 词汇，写在自己的字段类型上传给 `makeDsl<MyFields>()`；再用一份 PROFILE 让 gates 校验、drift 和渲染它们：
 
 ```ts
 export const PROFILE = {
-  entry: { kind: "file", drift: "exists", required: true },
+  ui: { kind: "file", drift: "exists", required: true },
   config: { kind: "symbol", drift: "rg" },
 } as const;
 ```
 
-从 map 模块导出它，CLI 会自动接走；编程式调用传 `check(map, { isStatus, profile: PROFILE })`、`drift(map, repo, PROFILE)`、`render(map, labels, PROFILE)`。要类型级字段，用单参数形式 `Def<MyFields>`，其中 MyFields 包含 `status` 字段和你自己的字段（内部由 `Extended<CoreDef<F["status"]>, F>` 组合，不传 F 时默认只有 core 字段）。
+从 map 模块导出它，CLI 会自动接走；编程式调用传 `check(map, { isStatus, profile: PROFILE })`、`drift(map, repo, PROFILE)`、`render(map, labels, PROFILE)`。要类型级字段，用单参数形式 `Def<MyFields>`，其中 MyFields 包含 `status` 字段和你自己的字段（内部由 `Extended<CoreDef, F>` 组合，不传 F 时默认是 `NodeFields`，只有 `status` 加三个 core 字段）。
 
-指针也可以是对象：`ui: { file, symbol? }`、`api: { method?, path }`，字符串写法不变。`verify` 列证明该节点的测试/脚本文件，`dependsOn` 是可校验的依赖边（像 `see`，但承重）。
+`entry` 也可以是对象：`{ file, symbol? }`，字符串写法不变。`dependsOn` 是可校验的依赖边，悬空就红。
 
 模板只是 examples，不是 presets：`examples/` 里有可抄可改的起点——前端/UI、后端服务、全栈（fish-shop：UI + 状态 + REST + 表同处一树）、组件库。字段改成你领域的词即可，没有任何强制；扩展性归 generic core。
 
@@ -66,7 +66,7 @@ bunx domain-ts drift  --map docs/features/map.ts --repo . # 指针闸
 bunx domain-ts query session-ws-protocol --map docs/features/map.ts
 ```
 
-三个闸：`check`（status/does/expect/指针（含 PROFILE 字段）/悬空的 see 与 dependsOn）、`drift`（ui/entry/verify 文件存在、api 与 PROFILE 的 symbol 字段仍在 repo 里能搜到）、`tsc`（符号绑定与 key 联合类型）。
+三个闸：`check`（status/entry/expect/PROFILE 必填字段/悬空的 dependsOn）、`drift`（entry 文件存在、PROFILE 里声明为 exists/rg 的字段）、`tsc`（符号绑定与 key 联合类型）。
 
 ## 不属于 SDK 的部分
 
@@ -78,6 +78,7 @@ bunx domain-ts query session-ws-protocol --map docs/features/map.ts
 - CI：git 依赖（`github:gjuoun/domain-ts`）
 - npm 发布需要 token，未做
 - 0.x：`Def` 形状变更 = major，新增闸 = minor
+- 0.3.0：**破坏性变更**——core 收缩为 `entry` / `dependsOn` / `expect`。`status` 归 `NodeFields`；`does`、`ui`、`api`、`at`、`kind`、`verify`、`fields`、`see`、`gaps` 移入各 repo 自己的字段类型。`entry` 每个节点必填并被 drift 校验。`check` 去掉 `empty does` 与悬空 `see` 两条；`render` 只渲染 core 字段与 PROFILE 字段。
 - 0.2.0：纯增量——指针对象形态、`verify`/`dependsOn`/`kind`、PROFILE 驱动的门禁。既有 map 与字符串指针原样可用。
 ## init：往一个 repo 落地
 
@@ -94,6 +95,6 @@ bunx domain-ts init --repo .           # 写 docs/features/map.ts + 三个 packa
 
 ## CI
 
-`.github/workflows/ci.yml`：`bun install --frozen-lockfile` → `bunx tsc --noEmit` → `bun test`。
+`.github/workflows/ci.yml`：`bun install --frozen-lockfile` → `bunx tsc --noEmit` → `bun test`，再对 examples/fish-shop.ts 跑 check/render/query。
 
-`drift` 那条测试依赖本机存在 `~/code/gjuoun/super-web`，所以用 `test.skipIf(!existsSync(root))` 在 CI 上跳过 —— 闸本身不跳过，跳过的是示例数据的断言。
+测试只测库本身（本地 fixture），不针对 examples 的数据断言；examples 由 package scripts 和 CI 的 check/render/query 兜底。

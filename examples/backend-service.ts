@@ -1,27 +1,21 @@
 // Template example: a backend project (REST gateway + CLI + worker).
 // Copy this file and rename the fields — nothing here is forced by the SDK.
-// The PROFILE lines are the whole contract: gates validate and drift-check
-// whatever fields the repo declares, and ignore everything else.
-import { makeDsl, type Profile } from "../src/dsl.ts";
+import { makeDsl, type ApiPointer } from "../src/dsl.ts";
 
 // The fields type is the single declaration: the status union lives here,
-// no separate STATUSES constant. PROFILE only adds runtime drift policy
-// (which the type cannot express); the CLI picks up that export and derives
-// the status vocabulary from the map itself.
+// no separate STATUSES constant; the CLI derives the status vocabulary from
+// the map itself.
 export interface BackendFields {
 	readonly status: "live" | "wip";
-	readonly entry: string;
+	readonly does: string;
+	readonly kind?: string;
+	readonly api?: ApiPointer;
 	readonly cmd?: string;
 	readonly config?: readonly string[];
 	readonly queue?: string;
+	readonly test?: readonly string[];
+	readonly gaps?: readonly string[];
 }
-
-export const PROFILE: Profile = {
-	entry: { kind: "file", drift: "exists", required: true },
-	cmd: { kind: "text" },
-	config: { kind: "symbol", drift: "rg" },
-	queue: { kind: "text" },
-};
 
 const { area, feature, defineMap } = makeDsl<BackendFields>();
 
@@ -34,7 +28,7 @@ export const map = defineMap({
 			entry: "src/http.ts",
 			api: { method: "POST", path: "/v1/jobs" },
 			config: ["MAX_CONCURRENCY"],
-			verify: ["test/http.test.ts"],
+			test: ["test/http.test.ts"],
 			expect: "a malformed payload is rejected with 400 and nothing is enqueued",
 		}),
 		"serve-cmd": feature({

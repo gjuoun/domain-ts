@@ -64,18 +64,21 @@ export const map = defineMap({
     masthead: feature({
       status: "live",
       does: "site name and the signed-in entry point",
-      ui: "src/components/Masthead.tsx",
-      at: "/",
+      entry: "src/components/Masthead.tsx",
       expect: "signed out, the page shows Sign in; signed in, it shows an avatar menu",
     }),
   }),
 });
 ```
 
+Core is only three fields: `entry`, `dependsOn`, `expect`.
+
+- `entry` — required on every node: where the node enters the code. A string or `{ file, symbol? }`; `drift` checks the file exists.
+- `expect` — always: what you should observe when it works.
+- `dependsOn` — a checkable dependency edge between keys; a dangling reference fails `check`.
 - `status` vocabulary is per repo. A site with an IDX compliance wall needs `gated` / `client`; a local terminal app needs `live` / `stub`. Never generalise the vocabulary.
 - Segment names are kebab-case (`"tab-bar"`), because the segment *is* a key segment.
-- `ui` / `api` / `at` — at least one per node (a declared PROFILE field counts too). `expect` — always.
-- `ui` accepts a string or `{ file, symbol? }`; `api` a string or `{ method?, path }`. `verify` lists the test/script files that prove the node; `dependsOn` is a checkable dependency edge (like `see`, but load-bearing).
+- Everything else — `does`, `ui`, `api`, `kind`, `test`, `fields`, `see`, `gaps` — is repo vocabulary: declare it on your own fields type (`makeDsl<MyFields>()`), copy one of the examples.
 
 ## API
 
@@ -92,12 +95,12 @@ The core `Def` is intentionally small. A repo adds its own fields by declaring a
 
 ```ts
 export const PROFILE = {
-  entry: { kind: "file", drift: "exists", required: true },
+  ui: { kind: "file", drift: "exists", required: true },
   config: { kind: "symbol", drift: "rg" },
 } as const;
 ```
 
-Export it from the map module and the CLI picks it up; programmatically pass it as `check(map, { isStatus, profile: PROFILE })`, `drift(map, repo, PROFILE)`, `render(map, labels, PROFILE)`. For typed nodes, use the single-parameter form `Def<MyFields>`, where MyFields carries `status` plus your own fields — `Def` is built as `Extended<CoreDef<F["status"]>, F>` internally, and F defaults to `CoreDef<string>` (core fields only).
+Export it from the map module and the CLI picks it up; programmatically pass it as `check(map, { isStatus, profile: PROFILE })`, `drift(map, repo, PROFILE)`, `render(map, labels, PROFILE)`. For typed nodes, use the single-parameter form `Def<MyFields>`, where MyFields carries `status` plus your own fields — `Def` is built as `Extended<CoreDef, F>` internally, and F defaults to `NodeFields` (`status` only, plus the three core fields).
 
 Templates are examples, not presets. `examples/` ships copy-and-adapt starting points — frontend/UI, backend service, full-stack (fish-shop: UI + state + REST + tables in one tree), component library — rename the fields to your domain. Nothing forces any of them; extensibility stays with the generic core.
 
@@ -110,7 +113,7 @@ bunx domain-ts drift  --map docs/features/map.ts --repo .   # pointer gate
 bunx domain-ts query session-ws-protocol --map docs/features/map.ts
 ```
 
-Three gates: `check` (status, `does`, `expect`, pointers including PROFILE fields, dangling `see`/`dependsOn`), `drift` (`ui`/`entry`/`verify` files exist, `api` and PROFILE `symbol` fields are still in the repo), `tsc` (symbol bindings and the key union).
+Three gates: `check` (status, `entry`, `expect`, PROFILE required/list fields, dangling `dependsOn`), `drift` (`entry` file exists, plus PROFILE fields declared as `exists`/`rg`), `tsc` (symbol bindings and the key union).
 
 ## What is not in the SDK
 
@@ -122,6 +125,7 @@ The **generation flow** — interviewing the repo, enumerating surfaces, writing
 - CI: a git dependency (`github:gjuoun/domain-ts`)
 - Not published to npm
 - 0.x: a `Def` shape change is major, a new gate is minor
+- 0.3.0: **breaking** — core shrinks to `entry` / `dependsOn` / `expect`. `status` stays on `NodeFields`; `does`, `ui`, `api`, `at`, `kind`, `verify`, `fields`, `see`, `gaps` move to each repo's fields type. `entry` is required on every node and drift-checked. `check` drops the `empty does` and dangling `see` gates; `render` prints core fields plus PROFILE fields only.
 - 0.2.0: additive — typed pointers, `verify`/`dependsOn`/`kind`, PROFILE-driven gates. Existing maps and string pointers keep working unchanged.
 
 ---
@@ -135,7 +139,7 @@ Two, for two different reasons.
 
 **`examples/fish-shop.ts`** — an ordinary web app: storefront, checkout, account, staff admin, and the API and tables behind them, in one tree. Frontend and backend nodes sit side by side, so the same map answers "what does this page do" and "which endpoint backs it". It has no repo behind it, so `check` applies and `drift` does not — that is the honest split: structure can be shown, pointer validity cannot be faked.
 
-**`examples/backend-service.ts`** — a backend project: REST gateway, CLI command and worker queue, with a PROFILE declaring `entry` / `cmd` / `config` / `queue`.
+**`examples/backend-service.ts`** — a backend project: REST gateway, CLI command and worker queue, with typed fields `entry` / `cmd` / `config` / `queue` declared on `BackendFields`.
 
 **`examples/component-library.ts`** — a UI component library: the `look` / `states` / `checks` contract, with the single-parameter `Def<ComponentFields>` spelled out (ComponentFields carries status + look/states/checks; every node, children included, must carry the fields). Frontend-only maps are the same shape minus the backend fields; full-stack maps compose both in one tree (fish-shop).
 

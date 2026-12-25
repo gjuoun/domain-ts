@@ -1,11 +1,12 @@
 // Template example: a UI component library project.
 // Copied from the shape ui-forge proved in its own repo (look / states /
 // checks). The fields are repo vocabulary; domain-ts core knows nothing
-// about them until this PROFILE declares them.
-import { makeDsl, type Def, type Profile } from "../src/dsl.ts";
+// about them until a PROFILE declares them (see README, Extending the core).
+import { makeDsl, type Def } from "../src/dsl.ts";
 
 export interface ComponentFields {
 	readonly status: "live" | "stub";
+	readonly does: string;
 	readonly look: readonly string[];
 	readonly states: readonly { readonly event: string; readonly state: string }[];
 	readonly checks: readonly { readonly file: string; readonly assertion: string }[];
@@ -16,12 +17,6 @@ export interface ComponentFields {
 // to carry look/states/checks.
 export type ComponentDef = Def<ComponentFields>;
 
-export const PROFILE: Profile = {
-	look: { kind: "list", required: true },
-	states: { kind: "list", required: true },
-	checks: { kind: "list", drift: "exists", required: true },
-};
-
 const { area, feature, defineMap } = makeDsl<ComponentFields>();
 
 export const map = defineMap({
@@ -29,7 +24,7 @@ export const map = defineMap({
 		button: feature({
 			status: "live",
 			does: "the primary action button: label, disabled state, press feedback",
-			ui: { file: "src/components/Button.tsx", symbol: "Button" },
+			entry: { file: "src/components/Button.tsx", symbol: "Button" },
 			look: ["type-scale", "colour-token", "state-visual"],
 			states: [
 				{ event: "hover", state: "hovered" },
@@ -47,7 +42,7 @@ export const map = defineMap({
 				"button-icon": feature({
 					status: "live",
 					does: "optional leading icon slot, aligned to the text baseline",
-					ui: { file: "src/components/Button.tsx", symbol: "ButtonIcon" },
+					entry: { file: "src/components/Button.tsx", symbol: "ButtonIcon" },
 					look: ["icon-align"],
 					states: [{ event: "icon set", state: "aligned" }],
 					checks: [
@@ -63,7 +58,7 @@ export const map = defineMap({
 		input: feature({
 			status: "stub",
 			does: "text input with label, hint and error slots (not built yet)",
-			ui: "src/components/Input.tsx",
+			entry: "src/components/Input.tsx",
 			look: ["type-scale"],
 			states: [{ event: "focus", state: "focused" }],
 			checks: [

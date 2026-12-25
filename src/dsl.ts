@@ -24,43 +24,37 @@ export type Empty = Record<never, never>;
 // Extended<T, X> is the single extension combinator: T with X's fields intersected in.
 export type Extended<T, X = Empty> = T & X;
 
-export interface CoreDef<S extends string> {
-	status: S;
-	does: string;
-	at?: string;
-	expect?: string;
-	ui?: Pointer;
-	api?: ApiPointer;
-	fields?: readonly string[];
-	verify?: readonly string[];
+// Core is only what every feature map shares: where the node enters the code,
+// what it depends on, and the observable expectation. Everything else —
+// status, prose, ui/api, kind, fields, test, gaps — is repo vocabulary that
+// lives on F (see examples/).
+export interface CoreDef {
+	entry?: Pointer;
 	dependsOn?: readonly string[];
-	kind?: string;
-	see?: readonly string[];
-	gaps?: readonly string[];
+	expect?: string;
 }
 
 // One parameter carries everything repo-specific: F is your fields type, status
-// included (status: "live" | "stub"). Def<F> intersects F over the core shape
-// keyed by F's own status union, plus children that follow the same F.
-// No F (the default) means core fields only — the v0.1 shape.
+// included (status: "live" | "stub"). Def<F> intersects F over the core shape,
+// plus children that follow the same F.
 export interface NodeFields {
 	status: string;
 }
 
-export type Def<F extends NodeFields = CoreDef<string>> = Extended<CoreDef<F["status"]>, F> & {
+export type Def<F extends NodeFields = NodeFields> = Extended<CoreDef, F> & {
 	readonly children?: Nodes<F>;
 };
 
-export interface Nodes<F extends NodeFields = CoreDef<string>> {
+export interface Nodes<F extends NodeFields = NodeFields> {
 	readonly [segment: string]: Def<F>;
 }
 
-export interface Area<F extends NodeFields = CoreDef<string>> {
+export interface Area<F extends NodeFields = NodeFields> {
 	readonly name: string;
 	readonly nodes: Nodes<F>;
 }
 
-export type FeatureMap<F extends NodeFields = CoreDef<string>> = {
+export type FeatureMap<F extends NodeFields = NodeFields> = {
 	readonly [area: string]: Area<F>;
 };
 
@@ -83,7 +77,7 @@ type Nodeish = { readonly [segment: string]: object };
 type Areaish = { readonly name: string; readonly nodes: Nodeish };
 type Mapish = { readonly [area: string]: Areaish };
 
-export function makeDsl<F extends NodeFields = CoreDef<string>>(
+export function makeDsl<F extends NodeFields = NodeFields>(
 	statuses: readonly F["status"][] = [],
 	profile?: Profile,
 ) {
@@ -110,31 +104,31 @@ export type MapKeys<T extends Mapish> = {
 	[K in keyof T & string]: KeyPaths<T[K]["nodes"], K>;
 }[keyof T & string];
 
-export interface Flat<S extends string = string> {
+export interface Flat {
 	readonly key: string;
 	readonly area: string;
 	readonly depth: number;
-	readonly def: Def<CoreDef<S>>;
+	readonly def: Def<NodeFields>;
 	readonly parent?: string;
 }
 
-export function flatten<S extends string = string>(m: FeatureMap<CoreDef<S>>): Flat<S>[] {
-	const out: Flat<S>[] = [];
+export function flatten(m: FeatureMap<NodeFields>): Flat[] {
+	const out: Flat[] = [];
 	const walk = (
-		nodes: Nodes<CoreDef<S>>,
+		nodes: Nodes<NodeFields>,
 		path: string[],
 		areaKey: string,
 		parent: string | undefined,
 	): void => {
 		for (const segment of Object.keys(nodes)) {
-			const def = nodes[segment] as Def<CoreDef<S>>;
+			const def = nodes[segment] as Def<NodeFields>;
 			const key = [...path, segment].join("-");
 			out.push({ key, area: areaKey, depth: path.length, def, parent });
 			if (def.children) walk(def.children, [...path, segment], areaKey, key);
 		}
 	};
 	for (const areaKey of Object.keys(m)) {
-		walk((m[areaKey] as Area<CoreDef<S>>).nodes, [areaKey], areaKey, areaKey);
+		walk((m[areaKey] as Area<NodeFields>).nodes, [areaKey], areaKey, areaKey);
 	}
 	return out;
 }

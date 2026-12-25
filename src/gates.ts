@@ -5,10 +5,11 @@ import { join } from "node:path";
 import {
 	flatten,
 	pointerText,
-	type CoreDef,
 	type FeatureMap,
 	type FieldMeta,
 	type Flat,
+	type NodeFields,
+	type Pointer,
 	type Profile,
 } from "./dsl.ts";
 
@@ -30,7 +31,7 @@ function profileList(profile: Profile | undefined): [string, FieldMeta][] {
 }
 
 export function check<S extends string>(
-	m: FeatureMap<CoreDef<S>>,
+	m: FeatureMap<NodeFields>,
 	gates: Gates<S>,
 ): string[] {
 	const rows = flatten(m);
@@ -40,13 +41,8 @@ export function check<S extends string>(
 		if (keys.has(r.key)) problems.push(`duplicate key: ${r.key}`);
 		keys.add(r.key);
 		if (!gates.isStatus(r.def.status)) problems.push(`illegal status: ${r.key} = ${r.def.status}`);
-		if (r.def.does.trim().length < 4) problems.push(`empty does: ${r.key}`);
+		if (isEmpty(r.def.entry)) problems.push(`missing entry: ${r.key}`);
 		if (!r.def.expect) problems.push(`missing expect: ${r.key}`);
-		const hasProfileField = profileList(gates.profile).some(
-			([name]) => !isEmpty(fieldOf(r.def, name)),
-		);
-		if (!r.def.ui && !r.def.api && !r.def.at && !hasProfileField)
-			problems.push(`no pointer: ${r.key}`);
 		for (const [name, meta] of profileList(gates.profile)) {
 			const v = fieldOf(r.def, name);
 			if (meta.required && isEmpty(v)) problems.push(`missing ${name}: ${r.key}`);
@@ -56,7 +52,6 @@ export function check<S extends string>(
 	}
 	if (rows.length === 0) problems.push("empty map: no nodes");
 	for (const r of rows) {
-		for (const s of r.def.see ?? []) if (!keys.has(s)) problems.push(`dangling see: ${r.key} -> ${s}`);
 		for (const s of r.def.dependsOn ?? [])
 			if (!keys.has(s)) problems.push(`dangling dependsOn: ${r.key} -> ${s}`);
 	}
@@ -77,8 +72,17 @@ function fileOf(value: unknown): string | undefined {
 	return undefined;
 }
 
-export function drift<S extends string>(
-	m: FeatureMap<CoreDef<S>>,
+const rgNeedle = (item: unknown): string | undefined => {
+	if (typeof item === "string") return item;
+	if (item !== null && typeof item === "object" && "path" in item) {
+		const p = (item as { path: unknown }).path;
+		return typeof p === "string" ? p : undefined;
+	}
+	return pointerText(item as Pointer);
+};
+
+export function drift(
+	m: FeatureMap<NodeFields>,
 	repo: string,
 	profile?: Profile,
 ): string[] {
@@ -88,15 +92,8 @@ export function drift<S extends string>(
 		if (!existsSync(join(root, file))) out.push(`missing ${what}: ${key} -> ${file}`);
 	};
 	for (const r of flatten(m)) {
-		const uiFile = typeof r.def.ui === "object" ? r.def.ui?.file : r.def.ui;
-		if (typeof uiFile === "string") exists(r.key, "ui file", uiFile);
-		const apiText =
-			typeof r.def.api === "string" ? r.def.api : r.def.api?.path;
-		if (typeof apiText === "string" && !rgHit(apiText, root))
-			out.push(`api not found in repo: ${r.key} -> ${apiText}`);
-		// fields stays descriptive notation (protocol names, table names);
-		// repos that want symbol-level drift declare it via PROFILE (kind: "symbol").
-		for (const f of r.def.verify ?? []) exists(r.key, "verify file", f);
+		const entryFile = fileOf(r.def.entry);
+		if (entryFile) exists(r.key, "entry file", entryFile);
 		for (const [name, meta] of profileList(profile)) {
 			const v = fieldOf(r.def, name);
 			if (v === undefined || meta.drift === "none" || !meta.drift) continue;
@@ -104,8 +101,10 @@ export function drift<S extends string>(
 				if (meta.drift === "exists") {
 					const f = fileOf(item);
 					if (f) exists(r.key, `${name} file`, f);
-				} else if (typeof item === "string" && !rgHit(item, root)) {
-					out.push(`${name} not found in repo: ${r.key} -> ${item}`);
+				} else {
+					const needle = rgNeedle(item);
+					if (needle && !rgHit(needle, root))
+						out.push(`${name} not found in repo: ${r.key} -> ${needle}`);
 				}
 			}
 		}
@@ -113,8 +112,8 @@ export function drift<S extends string>(
 	return out;
 }
 
-export function render<S extends string>(
-	m: FeatureMap<CoreDef<S>>,
+export function render(
+	m: FeatureMap<NodeFields>,
 	labels: Record<string, string>,
 	profile?: Profile,
 ): string {
@@ -128,14 +127,8 @@ export function render<S extends string>(
 		const pad = "  ".repeat(Math.max(0, r.depth - 1));
 		const def = r.def;
 		lines.push(`${pad}- \`${r.key}\` [${labels[def.status] ?? def.status}]`);
-		lines.push(`${pad}  - does: ${def.does}`);
-		if (def.kind) lines.push(`${pad}  - kind: ${def.kind}`);
-		if (def.at) lines.push(`${pad}  - at: ${def.at}`);
-		const ui = pointerText(def.ui);
-		if (ui) lines.push(`${pad}  - ui: ${ui}`);
-		const api = pointerText(def.api);
-		if (api) lines.push(`${pad}  - api: ${api}`);
-		if (def.fields) lines.push(`${pad}  - fields: ${def.fields.join(" · ")}`);
+		const entry = pointerText(def.entry);
+		if (entry) lines.push(`${pad}  - entry: ${entry}`);
 		for (const [name, meta] of profileList(profile)) {
 			const v = fieldOf(def, name);
 			if (v === undefined) continue;
@@ -144,19 +137,16 @@ export function render<S extends string>(
 				: String(v);
 			lines.push(`${pad}  - ${meta.label ?? name}: ${text}`);
 		}
-		if (def.verify) lines.push(`${pad}  - verify: ${def.verify.join(" · ")}`);
 		if (def.dependsOn) lines.push(`${pad}  - dependsOn: ${def.dependsOn.join(" · ")}`);
-		if (def.see) lines.push(`${pad}  - see: ${def.see.join(" · ")}`);
-		if (def.gaps) lines.push(`${pad}  - gaps: ${def.gaps.join(" · ")}`);
 		lines.push(`${pad}  - expect: ${def.expect}`);
 	}
 	return lines.join("\n");
 }
 
-export function query<S extends string>(
-	m: FeatureMap<CoreDef<S>>,
+export function query(
+	m: FeatureMap<NodeFields>,
 	key: string,
-): (Flat<S> & { ancestors: string[] }) | null {
+): (Flat & { ancestors: string[] }) | null {
 	const rows = flatten(m);
 	const hit = rows.find((r) => r.key === key);
 	if (!hit) return null;

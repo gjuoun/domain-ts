@@ -1,6 +1,6 @@
 {
   "name": "@gjuoun/domain-ts",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Feature map as a typed domain language: nested objects derive keys, gates prove the map still points at the repo",
   "type": "module",
   "license": "MIT",
