@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import {
@@ -58,8 +58,36 @@ export function check<S extends string>(
 	return problems;
 }
 
+const SKIP_DIRS = new Set(["node_modules", ".git", "dist"]);
+
+// Pure-JS fallback for machines without ripgrep installed (CI runners, fresh
+// laptops): same "does this text appear anywhere in the repo" question.
+function scanHit(needle: string, dir: string): boolean {
+	let entries;
+	try {
+		entries = readdirSync(dir, { withFileTypes: true });
+	} catch {
+		return false;
+	}
+	for (const e of entries) {
+		if (SKIP_DIRS.has(e.name)) continue;
+		const p = join(dir, e.name);
+		if (e.isDirectory()) {
+			if (scanHit(needle, p)) return true;
+		} else if (e.isFile()) {
+			try {
+				if (readFileSync(p, "utf8").includes(needle)) return true;
+			} catch {
+				// unreadable or binary file — skip
+			}
+		}
+	}
+	return false;
+}
+
 function rgHit(needle: string, root: string): boolean {
 	const hit = spawnSync("rg", ["-q", "-F", needle, root], { stdio: "ignore" });
+	if (hit.error || hit.status === null || hit.status > 1) return scanHit(needle, root);
 	return hit.status === 0;
 }
 
