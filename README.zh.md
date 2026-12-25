@@ -34,11 +34,28 @@ import { check, drift, render, query } from "@gjuoun/domain-ts/gates";
 一个 map 文件（放在目标 repo 的 `docs/features/map.ts`）：
 
 ```ts
-export const STATUSES = ["live", "stub", "debug"] as const;   // 词表按 repo 定义
+// status 词表按 repo 定义，直接写在节点字面量里。
 export const LABELS = { live: "可用", stub: "占位", debug: "调试面" } as const;
-const { area, feature, defineMap } = makeDsl(STATUSES);
+const { area, feature, defineMap } = makeDsl();
 export const map = defineMap({ /* areas */ });
 ```
+
+## 扩展 core：PROFILE
+
+core 的 `Def` 故意留小。repo 用一份 PROFILE 数据给节点加自有字段，gates 读它来校验、drift 和渲染这些字段：
+
+```ts
+export const PROFILE = {
+  entry: { kind: "file", drift: "exists", required: true },
+  config: { kind: "symbol", drift: "rg" },
+} as const;
+```
+
+从 map 模块导出它，CLI 会自动接走；编程式调用传 `check(map, { isStatus, profile: PROFILE })`、`drift(map, repo, PROFILE)`、`render(map, labels, PROFILE)`。要类型级字段，用单参数形式 `Def<MyFields>`，其中 MyFields 包含 `status` 字段和你自己的字段（内部由 `Extended<CoreDef<F["status"]>, F>` 组合，不传 F 时默认只有 core 字段）。
+
+指针也可以是对象：`ui: { file, symbol? }`、`api: { method?, path }`，字符串写法不变。`verify` 列证明该节点的测试/脚本文件，`dependsOn` 是可校验的依赖边（像 `see`，但承重）。
+
+模板只是 examples，不是 presets：`examples/` 里有可抄可改的起点——前端/UI、后端服务、全栈（fish-shop：UI + 状态 + REST + 表同处一树）、组件库。字段改成你领域的词即可，没有任何强制；扩展性归 generic core。
 
 ## CLI
 
@@ -49,7 +66,7 @@ bunx domain-ts drift  --map docs/features/map.ts --repo . # 指针闸
 bunx domain-ts query session-ws-protocol --map docs/features/map.ts
 ```
 
-三个闸：`check`（status/does/expect/指针/see）、`drift`（ui 文件存在、api 可搜到）、`tsc`（符号绑定与 key 联合类型）。
+三个闸：`check`（status/does/expect/指针（含 PROFILE 字段）/悬空的 see 与 dependsOn）、`drift`（ui/entry/verify 文件存在、api 与 PROFILE 的 symbol 字段仍在 repo 里能搜到）、`tsc`（符号绑定与 key 联合类型）。
 
 ## 不属于 SDK 的部分
 
@@ -61,6 +78,7 @@ bunx domain-ts query session-ws-protocol --map docs/features/map.ts
 - CI：git 依赖（`github:gjuoun/domain-ts`）
 - npm 发布需要 token，未做
 - 0.x：`Def` 形状变更 = major，新增闸 = minor
+- 0.2.0：纯增量——指针对象形态、`verify`/`dependsOn`/`kind`、PROFILE 驱动的门禁。既有 map 与字符串指针原样可用。
 ## init：往一个 repo 落地
 
 ```bash
