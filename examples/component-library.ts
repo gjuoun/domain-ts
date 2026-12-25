@@ -16,8 +16,6 @@ export interface ComponentFields {
 // to carry look/states/checks.
 export type ComponentDef = Def<ComponentFields>;
 
-export const LABELS: Record<ComponentFields["status"], string> = { live: "available", stub: "placeholder" };
-
 export const PROFILE: Profile = {
 	look: { kind: "list", required: true },
 	states: { kind: "list", required: true },
