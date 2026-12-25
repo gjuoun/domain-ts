@@ -1,16 +1,12 @@
 import { makeDsl } from "../src/dsl.ts";
 
-export const REPO = "~/code/gjuoun/super-web";
-
-export const STATUSES = ["live", "stub", "debug"] as const;
-
-export const LABELS: Record<(typeof STATUSES)[number], string> = {
+export const LABELS: Record<string, string> = {
 	live: "available",
 	stub: "placeholder",
 	debug: "debug surface",
 };
 
-const { area, feature, defineMap } = makeDsl(STATUSES);
+const { area, feature, defineMap } = makeDsl();
 
 export const map = defineMap({
 	shell: area("Shell", {

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { flatten, makeDsl, type FeatureMap } from "./dsl.ts";
+import { flatten, makeDsl, type FeatureMap, type Profile } from "./dsl.ts";
 import { check, drift, query, render } from "./gates.ts";
 import { init } from "./init.ts";
 
@@ -34,9 +34,10 @@ if (sub === "init") {
 }
 
 type MapModule = {
-	map: FeatureMap<string>;
+	map: FeatureMap;
 	LABELS?: Record<string, string>;
 	STATUSES?: readonly string[];
+	PROFILE?: Profile;
 };
 
 const mod = (await import(pathToFileURL(mapPath).href)) as MapModule;
@@ -51,21 +52,21 @@ const vocabulary = statuses
 const { isStatus } = makeDsl(vocabulary as string[]);
 
 if (sub === "render") {
-	console.log(render(mod.map, mod.LABELS ?? {}));
+	console.log(render(mod.map, mod.LABELS ?? {}, mod.PROFILE));
 } else if (sub === "check") {
-	const problems = check(mod.map, { isStatus });
+	const problems = check(mod.map, { isStatus, profile: mod.PROFILE });
 	if (problems.length) {
 		for (const p of problems) console.error(`problem: ${p}`);
 		process.exit(1);
 	}
 	console.log(`ok: ${flatten(mod.map).length} nodes, ${Object.keys(mod.map).length} areas`);
 } else if (sub === "drift") {
-	const problems = drift(mod.map, repoPath);
+	const problems = drift(mod.map, repoPath, mod.PROFILE);
 	if (problems.length) {
 		for (const p of problems) console.error(`drift: ${p}`);
 		process.exit(1);
 	}
-	console.log(`ok: every ui/api pointer still resolves in ${repoPath}`);
+	console.log(`ok: every pointer still resolves in ${repoPath}`);
 } else if (sub === "query") {
 	if (!arg) {
 		console.error("usage: domain-ts query <key>");

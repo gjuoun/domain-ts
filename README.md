@@ -54,11 +54,10 @@ One caveat follows from the design: a map is a TypeScript module, so loading it 
 ```ts
 import { makeDsl } from "@gjuoun/domain-ts";
 
-export const STATUSES = ["live", "gated", "client"] as const;   // vocabulary belongs to the repo
+// status vocabulary belongs to the repo: write it in the node literals below.
 export const LABELS = { live: "public", gated: "signed in", client: "customer" } as const;
-export const REPO = ".";                                         // pointers resolve against this
 
-const { area, feature, defineMap } = makeDsl(STATUSES);
+const { area, feature, defineMap } = makeDsl();
 
 export const map = defineMap({
   home: area("Home", {
@@ -75,7 +74,8 @@ export const map = defineMap({
 
 - `status` vocabulary is per repo. A site with an IDX compliance wall needs `gated` / `client`; a local terminal app needs `live` / `stub`. Never generalise the vocabulary.
 - Segment names are kebab-case (`"tab-bar"`), because the segment *is* a key segment.
-- `ui` / `api` / `at` — at least one per node. `expect` — always.
+- `ui` / `api` / `at` — at least one per node (a declared PROFILE field counts too). `expect` — always.
+- `ui` accepts a string or `{ file, symbol? }`; `api` a string or `{ method?, path }`. `verify` lists the test/script files that prove the node; `dependsOn` is a checkable dependency edge (like `see`, but load-bearing).
 
 ## API
 
@@ -86,6 +86,21 @@ import { check, drift, render, query } from "@gjuoun/domain-ts/gates";
 
 `MapKeys<typeof map>` is the union of every key path, computed at the type level, so a reference to a key that does not exist fails typecheck.
 
+## Extending the core (PROFILE)
+
+The core `Def` is intentionally small. A repo adds its own fields by declaring a PROFILE — plain data the gates read to validate, drift-check and render those fields:
+
+```ts
+export const PROFILE = {
+  entry: { kind: "file", drift: "exists", required: true },
+  config: { kind: "symbol", drift: "rg" },
+} as const;
+```
+
+Export it from the map module and the CLI picks it up; programmatically pass it as `check(map, { isStatus, profile: PROFILE })`, `drift(map, repo, PROFILE)`, `render(map, labels, PROFILE)`. For typed nodes, use the single-parameter form `Def<MyFields>`, where MyFields carries `status` plus your own fields — `Def` is built as `Extended<CoreDef<F["status"]>, F>` internally, and F defaults to `CoreDef<string>` (core fields only).
+
+Templates are examples, not presets. `examples/` ships copy-and-adapt starting points — frontend/UI, backend service, full-stack (fish-shop: UI + state + REST + tables in one tree), component library — rename the fields to your domain. Nothing forces any of them; extensibility stays with the generic core.
+
 ## CLI
 
 ```bash
@@ -95,7 +110,7 @@ bunx domain-ts drift  --map docs/features/map.ts --repo .   # pointer gate
 bunx domain-ts query session-ws-protocol --map docs/features/map.ts
 ```
 
-Three gates: `check` (status, `does`, `expect`, pointers, dangling `see`), `drift` (`ui` files exist, `api` strings are still in the repo), `tsc` (symbol bindings and the key union).
+Three gates: `check` (status, `does`, `expect`, pointers including PROFILE fields, dangling `see`/`dependsOn`), `drift` (`ui`/`entry`/`verify` files exist, `api` and PROFILE `symbol` fields are still in the repo), `tsc` (symbol bindings and the key union).
 
 ## What is not in the SDK
 
@@ -107,6 +122,7 @@ The **generation flow** — interviewing the repo, enumerating surfaces, writing
 - CI: a git dependency (`github:gjuoun/domain-ts`)
 - Not published to npm
 - 0.x: a `Def` shape change is major, a new gate is minor
+- 0.2.0: additive — typed pointers, `verify`/`dependsOn`/`kind`, PROFILE-driven gates. Existing maps and string pointers keep working unchanged.
 
 ---
 
@@ -118,6 +134,10 @@ Two, for two different reasons.
 **`examples/super-web.ts`** — a real repo ([super-web](https://github.com/gjuoun/super-web), a web terminal). 14 nodes over 4 areas, every pointer resolves against the actual source, so `drift` is a real gate here rather than a demo.
 
 **`examples/fish-shop.ts`** — an ordinary web app: storefront, checkout, account, staff admin, and the API and tables behind them, in one tree. Frontend and backend nodes sit side by side, so the same map answers "what does this page do" and "which endpoint backs it". It has no repo behind it, so `check` applies and `drift` does not — that is the honest split: structure can be shown, pointer validity cannot be faked.
+
+**`examples/backend-service.ts`** — a backend project: REST gateway, CLI command and worker queue, with a PROFILE declaring `entry` / `cmd` / `config` / `queue`.
+
+**`examples/component-library.ts`** — a UI component library: the `look` / `states` / `checks` contract, with the single-parameter `Def<ComponentFields>` spelled out (ComponentFields carries status + look/states/checks; every node, children included, must carry the fields). Frontend-only maps are the same shape minus the backend fields; full-stack maps compose both in one tree (fish-shop).
 
 ```bash
 bun run check        # super-web structure

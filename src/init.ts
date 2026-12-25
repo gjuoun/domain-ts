@@ -4,15 +4,16 @@ import { join, resolve } from "node:path";
 
 const TEMPLATE = `import { makeDsl } from "@gjuoun/domain-ts";
 
-// 词表按这个 repo 的领域定义，不要通用化。
-export const STATUSES = ["live", "stub"] as const;
-export type Status = (typeof STATUSES)[number];
-export const LABELS: Record<Status, string> = { live: "可用", stub: "占位" };
+// status 词表按这个 repo 的领域定义，直接写在节点字面量里，不需要单独的常量。
+// 渲染显示名（可选）：export const LABELS = { live: "可用", stub: "占位" };
 
-const { area, feature, defineMap } = makeDsl(STATUSES);
+const { area, feature, defineMap } = makeDsl();
 
-// 指针（ui / api / at）相对这个 repo 的根目录解析。
-export const REPO = ".";
+// 可选：给这个 repo 的节点加一层自定义字段（profile）。模板见 examples/，
+// 照抄改名即可，不用不用强制——没有 PROFILE 时 gates 只跑 core 字段。
+// export const PROFILE = { entry: { kind: "file", drift: "exists", required: true } } as const;
+
+// 指针（ui / api / at）相对 repo 根目录解析；drift 默认查当前目录，可用 --repo 改。
 
 export const map = defineMap({
 	main: area("Main", {

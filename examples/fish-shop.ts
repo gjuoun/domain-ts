@@ -1,14 +1,12 @@
 import { makeDsl } from "../src/dsl.ts";
 
-export const STATUSES = ["live", "wip", "staff"] as const;
-
-export const LABELS: Record<(typeof STATUSES)[number], string> = {
+export const LABELS: Record<string, string> = {
 	live: "public",
 	wip: "in progress",
 	staff: "staff only",
 };
 
-const { area, feature, defineMap } = makeDsl(STATUSES);
+const { area, feature, defineMap } = makeDsl();
 
 export const map = defineMap({
 	storefront: area("Storefront", {

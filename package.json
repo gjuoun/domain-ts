@@ -1,6 +1,6 @@
 {
   "name": "@gjuoun/domain-ts",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Feature map as a typed domain language: nested objects derive keys, gates prove the map still points at the repo",
   "type": "module",
   "license": "MIT",
@@ -26,9 +26,12 @@
     "typecheck": "bunx tsc --noEmit",
     "check:fish": "bun run src/cli.ts check --map examples/fish-shop.ts",
     "render:fish": "bun run src/cli.ts render --map examples/fish-shop.ts",
+    "check:backend": "bun run src/cli.ts check --map examples/backend-service.ts",
+    "check:component": "bun run src/cli.ts check --map examples/component-library.ts",
+    "render:component": "bun run src/cli.ts render --map examples/component-library.ts",
     "build": "tsc -p tsconfig.build.json",
     "prepublishOnly": "bun run typecheck && bun run build && bun test",
-    "prepare": "echo \"dist is committed; nothing to prepare\""
+    "prepare": "tsc -p tsconfig.build.json"
   },
   "devDependencies": {
     "@types/bun": "latest",
