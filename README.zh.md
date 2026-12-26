@@ -10,10 +10,12 @@ const { area, feature, defineMap } = makeDsl();
 export const map = defineMap({
   session: area("Session", {
     ws: feature({
+      status: "live",
       entry: "src/server.ts",
       expect: "无 id 或 id 非法 → 400；非 ws 请求 → 426；跨源 → 403",
       children: {
         protocol: feature({
+          status: "live",
           entry: "src/protocol.ts",
           expect: "resize 帧之后 PTY 报出新的 rows 和 cols",
         }),
@@ -42,34 +44,37 @@ npm i -D @gjuoun/domain-ts     # Node ≥ 22.18
 bun add -d @gjuoun/domain-ts   # Bun ≥ 1.3
 ```
 
-`npx domain-ts init --repo .`（或 `bunx`）写出 `docs/features/map.ts`，并加三条 package scripts（`features`、`features:check`、`features:drift`）。`init` 幂等：已有 map 不覆盖（`--force` 才盖），只补缺失的 scripts。脚手架落地后 `features:check` 会以 `empty map: no nodes` 失败 —— 空地图不是"通过"，是"还没写"。
+包里带 `domain-ts` CLI。在装了包的项目里运行（`npx domain-ts …` 或 `bunx domain-ts …`）—— npm 上还有一个无关的同名未加 scope 的 `domain-ts` 包，没有本地安装时裸跑 `bunx domain-ts` 会装错东西。
+
+`npx domain-ts init --repo .` 写出 `docs/features/map.ts`，并加三条 package scripts（`features`、`features:check`、`features:drift`）。`init` 幂等：已有 map 不覆盖（`--force` 才盖），只补缺失的 scripts。脚手架落地后 `features:check` 会以 `empty map: no nodes` 失败 —— 空地图不是"通过"，是"还没写"。
 
 map 是 TypeScript 模块，加载它需要能读 `.ts` 的运行时：Bun 原生支持，Node 22.18 起默认开启 type stripping。
 
 ## map 文件
 
-core 只认三个字段 —— `entry`、`dependsOn`、`expect`：
+core 只认三个字段 —— `entry`、`dependsOn`、`expect` —— 加上你自己字段类型里的 `status`：
 
 - `entry` —— 每个节点必填：节点在代码里的入口。字符串或 `{ file, symbol? }`；`drift` 检查文件存在。
 - `expect` —— 必有：它正常工作时应观察到什么。
 - `dependsOn` —— 可校验的依赖边；悬空引用让 `check` 失败。
+- `status` —— 词表按 repo 定义：直接写在节点字面量里，不要通用化。
 
-`status` 词表按 repo 定义 —— 直接写在节点字面量里，不要通用化。其余字段（`does`、`ui`、`api`、`kind`、`test`、`fields`、`see`、`gaps`）都是 repo 词汇：写在自己的字段类型上，用 `makeDsl<MyFields>()`。`export const LABELS`（status → 显示名）和 `export const PROFILE` 存在时 CLI 会自动接走。
+其余字段（`does`、`ui`、`api`、`kind`、`test`、`fields`、`see`、`gaps`）都是 repo 词汇：写在自己的字段类型上，用 `makeDsl<MyFields>()`。`export const LABELS`（status → 显示名）和 `export const PROFILE` 存在时 CLI 会自动接走。
 
 ## CLI
 
 ```bash
-bunx domain-ts render --map docs/features/map.ts            # markdown 视图
-bunx domain-ts check  --map docs/features/map.ts            # 结构闸
-bunx domain-ts drift  --map docs/features/map.ts --repo .   # 指针闸
-bunx domain-ts query session-ws-protocol --map docs/features/map.ts
+npx domain-ts render --map docs/features/map.ts            # markdown 视图
+npx domain-ts check  --map docs/features/map.ts            # 结构闸
+npx domain-ts drift  --map docs/features/map.ts --repo .   # 指针闸
+npx domain-ts query session-ws-protocol --map docs/features/map.ts
 ```
 
-三个闸：`check`（status、`entry`、`expect`、PROFILE 必填/列表字段、悬空的 `dependsOn`）、`drift`（`entry` 文件存在，加上 PROFILE 里声明为 `exists`/`rg` 的字段）、`tsc`（符号绑定与 key 联合类型）。
+三个闸：`check`（status、`entry`、`expect`、PROFILE 的 `required`/`list` 字段、悬空的 `dependsOn`）、`drift`（`entry` 文件存在，加上 PROFILE 里 `drift: "exists"` 或 `"rg"` 的字段）、`tsc`（map 是有类型的模块：`MapKeys<typeof map>` 是所有 key 路径的联合类型，`Def<MyFields>` 让每个节点——含 children——都带上你的字段）。
 
 ## 扩展 core（PROFILE）
 
-repo 用自己的字段时，声明一份 PROFILE —— 纯数据，gates 读它来校验、drift 和渲染这些字段：
+repo 在自己的 `MyFields` 上声明字段（`makeDsl<MyFields>()`），再用一份 PROFILE 告诉 gates 这些字段 —— 纯数据，gates 读它来校验、drift 和渲染：
 
 ```ts
 export const PROFILE = {
@@ -78,7 +83,9 @@ export const PROFILE = {
 } as const;
 ```
 
-从 map 模块导出，CLI 自动接走；编程式调用传 `check(map, { isStatus, profile: PROFILE })`、`drift(map, repo, PROFILE)`、`render(map, labels, PROFILE)`。要类型级字段，用单参数形式 `Def<MyFields>`，`MyFields` 里是 `status` 加你自己的字段。
+每条是一个 `FieldMeta`：`kind`（`file | symbol | api | route | list | text`；`list` 还会强制是数组）、`drift`（`exists` —— 路径存在；`rg` —— 文本在 repo 里出现；`none` 或不写 —— 不做 drift）、`required`（必须非空）、`label`（渲染名，默认用字段名）。
+
+从 map 模块导出 `PROFILE`，CLI 会自动接走；编程式调用传 `check(map, { isStatus, profile: PROFILE })`、`drift(map, repo, PROFILE)`、`render(map, labels, PROFILE)`，或者交给 `makeDsl<MyFields>(statuses, profile)` —— 它同时返回同一词表的 `isStatus`。
 
 ## 例子
 
@@ -86,7 +93,7 @@ export const PROFILE = {
 
 ## 不属于 SDK 的部分
 
-**生成流程**（面试 repo、枚举 surface、写节点、处理 corrections）是判断，不是代码，住在 `/jun` skill 里。SDK 只保证写下的 map 不会悄悄变成谎话。
+**生成流程**（面试 repo、枚举 surface、写节点、处理 corrections）是判断，不是代码，住在 `feature-map` skill 里，不在这个包里。SDK 只保证写下的 map 不会悄悄变成谎话。
 
 ## 版本
 
