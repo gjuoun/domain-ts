@@ -58,28 +58,12 @@ export type FeatureMap<F extends NodeFields = NodeFields> = {
 	readonly [area: string]: Area<F>;
 };
 
-export type FieldKind = "file" | "symbol" | "api" | "route" | "list" | "text";
-
-export interface FieldMeta {
-	// Render label; omitted means the field name itself.
-	readonly label?: string;
-	readonly kind: FieldKind;
-	readonly drift?: "exists" | "rg" | "none";
-	readonly required?: boolean;
-}
-
-// A profile is data, not a preset: gates read it to validate and drift-check the
-// extra fields a repo chose. Templates in examples/ are copy-and-adapt starting
-// points; nothing forces a repo to use any of them.
-export type Profile = Readonly<Record<string, FieldMeta>>;
-
 type Nodeish = { readonly [segment: string]: object };
 type Areaish = { readonly name: string; readonly nodes: Nodeish };
 type Mapish = { readonly [area: string]: Areaish };
 
 export function makeDsl<F extends NodeFields = NodeFields>(
 	statuses: readonly F["status"][] = [],
-	profile?: Profile,
 ) {
 	const known = new Set<string>(statuses);
 	const area = <const N extends string, const T extends Nodes<F>>(name: N, nodes: T) => ({
@@ -89,7 +73,7 @@ export function makeDsl<F extends NodeFields = NodeFields>(
 	const feature = <const D extends Def<F>>(node: D): D => node;
 	const defineMap = <const T extends FeatureMap<F>>(m: T): T => m;
 	const isStatus = (value: string): value is F["status"] => known.has(value);
-	return { statuses, profile, area, feature, defineMap, isStatus };
+	return { statuses, area, feature, defineMap, isStatus };
 }
 
 type Join<P extends string, K extends string> = P extends "" ? K : `${P}-${K}`;

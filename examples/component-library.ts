@@ -1,7 +1,6 @@
 // Template example: a UI component library project.
 // Copied from the shape ui-forge proved in its own repo (look / states /
-// checks). The fields are repo vocabulary; domain-ts core knows nothing
-// about them until a PROFILE declares them (see README, Extending the core).
+// checks). The fields are repo vocabulary, declared on ComponentFields.
 import { makeDsl, type Def } from "../src/dsl.ts";
 
 export interface ComponentFields {

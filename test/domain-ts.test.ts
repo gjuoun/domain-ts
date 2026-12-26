@@ -2,22 +2,10 @@ import { expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { flatten, makeDsl, type MapKeys, type Profile } from "../src/dsl.ts";
+import { flatten, makeDsl, type MapKeys } from "../src/dsl.ts";
 import { check, drift, query, render } from "../src/gates.ts";
 import { init } from "../src/init.ts";
 import { type ComponentDef, type ComponentFields } from "../examples/component-library.ts";
-
-const BACKEND_PROFILE: Profile = {
-	cmd: { kind: "text", required: true },
-	config: { kind: "symbol", drift: "rg" },
-	test: { kind: "list", drift: "exists" },
-};
-
-const COMPONENT_PROFILE: Profile = {
-	look: { kind: "list", required: true },
-	states: { kind: "list", required: true },
-	checks: { kind: "list", required: true },
-};
 
 const { isStatus } = makeDsl(["live", "wip", "stub"]);
 
@@ -53,7 +41,7 @@ test("query returns the ancestor chain", () => {
 
 test("check: a valid map passes and an empty map fails instead of passing silently", () => {
 	const { isStatus: isWidgetStatus } = makeDsl(["live", "stub"]);
-	expect(check(widgetMap, { isStatus: isWidgetStatus, profile: COMPONENT_PROFILE })).toEqual([]);
+	expect(check(widgetMap, { isStatus: isWidgetStatus })).toEqual([]);
 	expect(check({} as Record<string, never>, { isStatus })).toEqual(["empty map: no nodes"]);
 });
 
@@ -69,21 +57,6 @@ test("check: a node without an entry fails", () => {
 		}),
 	});
 	expect(check(bad, { isStatus })).toEqual(["missing entry: main-home"]);
-});
-
-test("profile: a missing required field fails check", () => {
-	const { area, feature, defineMap, isStatus } = makeDsl(["live"] as const, BACKEND_PROFILE);
-	const bad = defineMap({
-		gateway: area("Gateway", {
-			"http-api": feature({
-				status: "live",
-				does: "accepts jobs over HTTP",
-				entry: "src/http.ts",
-				expect: "a bad payload is rejected",
-			}),
-		}),
-	});
-	expect(check(bad, { isStatus, profile: BACKEND_PROFILE })).toContain("missing cmd: gateway-http-api");
 });
 
 test("check: a dangling dependsOn fails", () => {
@@ -102,83 +75,68 @@ test("check: a dangling dependsOn fails", () => {
 	expect(check(bad, { isStatus })).toContain("dangling dependsOn: main-home -> main-ghost");
 });
 
-test("drift: entry, test files and profile symbols resolve in a temp repo", () => {
+test("drift: entry files resolve in a temp repo", () => {
 	const dir = mkdtempSync(join(tmpdir(), "domain-ts-drift-"));
 	mkdirSync(join(dir, "src"), { recursive: true });
-	mkdirSync(join(dir, "test"), { recursive: true });
 	writeFileSync(join(dir, "src/http.ts"), "export const MAX_CONCURRENCY = 4;\n");
-	writeFileSync(join(dir, "test/http.test.ts"), "// http tests\n");
-	const { area, feature, defineMap } = makeDsl(["live"] as const, BACKEND_PROFILE);
+	const { area, feature, defineMap } = makeDsl(["live"] as const);
 	const m = defineMap({
 		gateway: area("Gateway", {
 			"http-api": feature({
 				status: "live",
 				does: "accepts jobs over HTTP",
 				entry: "src/http.ts",
-				cmd: "serve",
-				config: ["MAX_CONCURRENCY"],
-				test: ["test/http.test.ts"],
 				expect: "a bad payload is rejected",
 			}),
 		}),
 	});
-	expect(drift(m, dir, BACKEND_PROFILE)).toEqual([]);
+	expect(drift(m, dir)).toEqual([]);
 });
 
-test("drift: a missing entry file, test file and stale symbol go red", () => {
+test("drift: a missing entry file goes red", () => {
 	const dir = mkdtempSync(join(tmpdir(), "domain-ts-drift-"));
 	mkdirSync(join(dir, "src"), { recursive: true });
 	writeFileSync(join(dir, "src/http.ts"), "export const x = 1;\n");
-	const { area, feature, defineMap } = makeDsl(["live"] as const, BACKEND_PROFILE);
+	const { area, feature, defineMap } = makeDsl(["live"] as const);
 	const m = defineMap({
 		gateway: area("Gateway", {
 			"http-api": feature({
 				status: "live",
 				does: "accepts jobs over HTTP",
 				entry: "src/gone.ts",
-				cmd: "serve",
-				config: ["RENAMED_AWAY"],
-				test: ["test/gone.test.ts"],
 				expect: "a bad payload is rejected",
 			}),
 		}),
 	});
-	const out = drift(m, dir, BACKEND_PROFILE);
-	expect(out).toContain("missing entry file: gateway-http-api -> src/gone.ts");
-	expect(out).toContain("missing test file: gateway-http-api -> test/gone.test.ts");
-	expect(out).toContain("config not found in repo: gateway-http-api -> RENAMED_AWAY");
+	expect(drift(m, dir)).toEqual(["missing entry file: gateway-http-api -> src/gone.ts"]);
 });
 
-test("render: entry, dependsOn, expect and profile fields are all visible", () => {
-	const { area, feature, defineMap } = makeDsl(["live"] as const, BACKEND_PROFILE);
+test("render: entry, dependsOn and expect are all visible", () => {
+	const { area, feature, defineMap } = makeDsl(["live"] as const);
 	const m = defineMap({
 		gateway: area("Gateway", {
 			"http-api": feature({
 				status: "live",
 				does: "accepts jobs over HTTP",
 				entry: "src/http.ts",
-				cmd: "serve",
 				expect: "a bad payload is rejected",
 			}),
 			"serve-cmd": feature({
 				status: "live",
 				does: "starts the gateway",
 				entry: "src/cli.ts",
-				cmd: "serve",
 				dependsOn: ["gateway-http-api"],
 				expect: "serve answers GET /health",
 			}),
 		}),
 	});
-	const md = render(m, {}, BACKEND_PROFILE);
+	const md = render(m, {});
 	expect(md).toContain("entry: src/http.ts");
-	expect(md).toContain("cmd: serve");
 	expect(md).toContain("dependsOn: gateway-http-api");
+	expect(md).toContain("expect: a bad payload is rejected");
 
-	const widgetMd = render(widgetMap, {}, COMPONENT_PROFILE);
+	const widgetMd = render(widgetMap, {});
 	expect(widgetMd).toContain("entry: src/Button.tsx#Button");
-	expect(widgetMd).toContain("look: type-scale");
-	expect(widgetMd).toContain('states: {"event":"hover","state":"hovered"}');
 	for (const r of flatten(widgetMap)) expect(widgetMd).toContain(r.key);
 });
 

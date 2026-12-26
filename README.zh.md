@@ -84,7 +84,7 @@ npx domain-ts query session-ws-protocol --map docs/features/map.ts
 
 - 0.x：`Def` 形状变更 = major，新增闸 = minor。
 - 0.3.0：**破坏性变更** —— core 收缩为 `entry` / `dependsOn` / `expect`；`status` 留在 `NodeFields`；其余字段移入各 repo 的字段类型。`entry` 每个节点必填并被 drift 校验。
-- 0.2.0：纯增量 —— 指针对象形态、`dependsOn`、PROFILE 驱动的门禁。
+- 0.2.0：纯增量 —— 指针对象形态、`dependsOn`。
 
 ---
 

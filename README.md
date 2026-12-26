@@ -84,7 +84,7 @@ The **generation flow** — interviewing the repo, enumerating surfaces, writing
 
 - 0.x: a `Def` shape change is major, a new gate is minor.
 - 0.3.0: **breaking** — core shrinks to `entry` / `dependsOn` / `expect`; `status` stays on `NodeFields`; other fields move to each repo's fields type. `entry` is required on every node and drift-checked.
-- 0.2.0: additive — typed pointers, `dependsOn`, PROFILE-driven gates.
+- 0.2.0: additive — typed pointers, `dependsOn`.
 
 ---
 

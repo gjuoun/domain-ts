@@ -10,9 +10,7 @@ const TEMPLATE = `import { makeDsl } from "@gjuoun/domain-ts";
 const { area, feature, defineMap } = makeDsl();
 
 // core 只认 entry / dependsOn / expect。其余字段（does、ui、api、kind…）写成
-// 自己的字段类型传给 makeDsl<MyFields>()，可抄 examples/；要 gates 校验或渲染
-// 这些字段，再导出 PROFILE。
-// export const PROFILE = { config: { kind: "symbol", drift: "rg" } } as const;
+// 自己的字段类型传给 makeDsl<MyFields>()，可抄 examples/。
 
 // entry 相对 repo 根目录解析；drift 默认查当前目录，可用 --repo 改。
 
