@@ -59,7 +59,7 @@ core 只认三个字段 —— `entry`、`dependsOn`、`expect` —— 加上你
 - `dependsOn` —— 可校验的依赖边；悬空引用让 `check` 失败。
 - `status` —— 词表按 repo 定义：直接写在节点字面量里，不要通用化。
 
-其余字段（`does`、`ui`、`api`、`kind`、`test`、`fields`、`see`、`gaps`）都是 repo 词汇：写在自己的字段类型上，用 `makeDsl<MyFields>()`。`export const LABELS`（status → 显示名）和 `export const PROFILE` 存在时 CLI 会自动接走。
+其余字段（`does`、`ui`、`api`、`kind`、`test`、`fields`、`see`、`gaps`）都是 repo 词汇：写在自己的字段类型上，用 `makeDsl<MyFields>()`。`export const LABELS`（status → 显示名）存在时 CLI 会自动接走。
 
 ## CLI
 
@@ -70,22 +70,7 @@ npx domain-ts drift  --map docs/features/map.ts --repo .   # 指针闸
 npx domain-ts query session-ws-protocol --map docs/features/map.ts
 ```
 
-三个闸：`check`（status、`entry`、`expect`、PROFILE 的 `required`/`list` 字段、悬空的 `dependsOn`）、`drift`（`entry` 文件存在，加上 PROFILE 里 `drift: "exists"` 或 `"rg"` 的字段）、`tsc`（map 是有类型的模块：`MapKeys<typeof map>` 是所有 key 路径的联合类型，`Def<MyFields>` 让每个节点——含 children——都带上你的字段）。
-
-## 扩展 core（PROFILE）
-
-repo 在自己的 `MyFields` 上声明字段（`makeDsl<MyFields>()`），再用一份 PROFILE 告诉 gates 这些字段 —— 纯数据，gates 读它来校验、drift 和渲染：
-
-```ts
-export const PROFILE = {
-  ui: { kind: "file", drift: "exists", required: true },
-  config: { kind: "symbol", drift: "rg" },
-} as const;
-```
-
-每条是一个 `FieldMeta`：`kind`（`file | symbol | api | route | list | text`；`list` 还会强制是数组）、`drift`（`exists` —— 路径存在；`rg` —— 文本在 repo 里出现；`none` 或不写 —— 不做 drift）、`required`（必须非空）、`label`（渲染名，默认用字段名）。
-
-从 map 模块导出 `PROFILE`，CLI 会自动接走；编程式调用传 `check(map, { isStatus, profile: PROFILE })`、`drift(map, repo, PROFILE)`、`render(map, labels, PROFILE)`，或者交给 `makeDsl<MyFields>(statuses, profile)` —— 它同时返回同一词表的 `isStatus`。
+三个闸：`check`（status、`entry`、`expect`、悬空的 `dependsOn`）、`drift`（`entry` 文件存在）、`tsc`（map 是有类型的模块：`MapKeys<typeof map>` 是所有 key 路径的联合类型，`Def<MyFields>` 让每个节点——含 children——都带上你的字段）。
 
 ## 例子
 

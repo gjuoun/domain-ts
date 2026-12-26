@@ -59,7 +59,7 @@ Core is three fields — `entry`, `dependsOn`, `expect` — plus `status` from y
 - `dependsOn` — a checkable dependency edge between keys; a dangling reference fails `check`.
 - `status` — vocabulary is per repo: write it in the node literals, never generalise it.
 
-Everything else (`does`, `ui`, `api`, `kind`, `test`, `fields`, `see`, `gaps`) is repo vocabulary: declare it on your own fields type with `makeDsl<MyFields>()`. `export const LABELS` (status → display name) and `export const PROFILE` are picked up by the CLI when present.
+Everything else (`does`, `ui`, `api`, `kind`, `test`, `fields`, `see`, `gaps`) is repo vocabulary: declare it on your own fields type with `makeDsl<MyFields>()`. `export const LABELS` (status → display name) is picked up by the CLI when present.
 
 ## CLI
 
@@ -70,22 +70,7 @@ npx domain-ts drift  --map docs/features/map.ts --repo .   # pointer gate
 npx domain-ts query session-ws-protocol --map docs/features/map.ts
 ```
 
-Three gates: `check` (status, `entry`, `expect`, PROFILE `required`/`list` fields, dangling `dependsOn`), `drift` (`entry` file exists, plus PROFILE fields with `drift: "exists"` or `"rg"`), and `tsc` (the map is a typed module: `MapKeys<typeof map>` is the union of every key path, and `Def<MyFields>` makes every node — children included — carry your fields).
-
-## Extending the core (PROFILE)
-
-A repo declares its own fields on `MyFields` (`makeDsl<MyFields>()`) and tells the gates about them with a PROFILE — plain data the gates read to validate, drift-check and render those fields:
-
-```ts
-export const PROFILE = {
-  ui: { kind: "file", drift: "exists", required: true },
-  config: { kind: "symbol", drift: "rg" },
-} as const;
-```
-
-Each entry is a `FieldMeta`: `kind` (`file | symbol | api | route | list | text`; `list` also enforces an array), `drift` (`exists` — the path exists; `rg` — the text appears in the repo; `none` or absent — not drifted), `required` (must be non-empty), `label` (render name; defaults to the field name).
-
-Export `PROFILE` from the map module and the CLI picks it up; programmatically pass it as `check(map, { isStatus, profile: PROFILE })`, `drift(map, repo, PROFILE)`, `render(map, labels, PROFILE)`, or hand it to `makeDsl<MyFields>(statuses, profile)`, which returns `isStatus` for the same vocabulary.
+Three gates: `check` (status, `entry`, `expect`, dangling `dependsOn`), `drift` (`entry` file exists), and `tsc` (the map is a typed module: `MapKeys<typeof map>` is the union of every key path, and `Def<MyFields>` makes every node — children included — carry your fields).
 
 ## Example
 
