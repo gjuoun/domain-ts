@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { flatten, makeDsl, type MapKeys } from "../src/dsl.ts";
-import { check, drift, query, render } from "../src/gates.ts";
+import { check, drift, nodeBlock, query, render, search } from "../src/gates.ts";
 import { init } from "../src/init.ts";
 import { type ComponentDef, type ComponentFields } from "../examples/component-library.ts";
 
@@ -138,6 +138,37 @@ test("render: entry, dependsOn and expect are all visible", () => {
 	const widgetMd = render(widgetMap, {});
 	expect(widgetMd).toContain("entry: src/Button.tsx#Button");
 	for (const r of flatten(widgetMap)) expect(widgetMd).toContain(r.key);
+});
+
+test("render: every field is printed, not only the core three", () => {
+	const md = render(widgetMap, { live: "可用" });
+	expect(md).toContain("## controls — Controls");
+	expect(md).toContain("[可用]");
+	expect(md).toContain("does: the primary action button");
+	expect(md).toContain("look: type-scale");
+	expect(md).toContain("  - states:\n    - event: hover · state: hovered");
+	expect(md).toContain("  - checks:\n    - file: test/button.test.ts · assertion: pressed shows the filled background");
+});
+
+test("search: partial keys and field text resolve, and ancestors come along", () => {
+	expect(query(widgetMap, "controls-button-icon")?.key).toBe("controls-button-icon");
+	expect(search(widgetMap, "button-icon").map((r) => r.key)).toEqual(["controls-button-icon"]);
+	expect(search(widgetMap, "icon slot").map((r) => r.key)).toEqual(["controls-button-icon"]);
+	expect(search(widgetMap, "controls").map((r) => r.key)).toEqual([
+		"controls-button",
+		"controls-button-icon",
+	]);
+	expect(search(widgetMap, "no such thing")).toEqual([]);
+	const hit = search(widgetMap, "icon slot")[0]!;
+	expect(hit.ancestors).toEqual(["controls", "controls-button"]);
+});
+
+test("nodeBlock: a queried parent lists its child keys", () => {
+	const hit = query(widgetMap, "controls-button")!;
+	const block = nodeBlock(hit, {});
+	expect(block).toContain("- `controls-button` [live]");
+	expect(block).toContain("- does: the primary action button");
+	expect(block).toContain("- children: controls-button-icon");
 });
 
 test("init writes the template once and refuses to overwrite", async () => {
