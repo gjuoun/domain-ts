@@ -1,11 +1,44 @@
 #!/usr/bin/env node
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { flatten, makeDsl, type FeatureMap, type Flat } from "./dsl.ts";
 import { check, drift, nodeBlock, query, render, search, type Hit } from "./gates.ts";
 import { init } from "./init.ts";
 
 const argv = process.argv.slice(2);
+
+const USAGE = `domain-ts — feature map as a typed domain language
+
+usage: domain-ts <command> [--map docs/features/map.ts] [--repo .]
+
+commands:
+  render              print the generated markdown view (every field)
+  check               structure gate: status, entry, expect, dangling dependsOn
+  drift               pointer gate: every entry file exists
+  query <term...>     exact key → node block; otherwise search key + field text
+                      (--json for the structured hit; no term → list every key)
+  list                every key: key [status] — does (--status <s> filters)
+  init                write docs/features/map.ts + package scripts
+
+options:
+  --map <path>        map module (default docs/features/map.ts)
+  --repo <path>       repo root for drift (default .)
+  --statuses <a,b>    status vocabulary override
+  --json              structured output for query / list
+  --version, -v       print the package version
+  --help, -h          print this help
+`;
+
+if (argv.includes("--help") || argv.includes("-h") || argv[0] === "help") {
+	console.log(USAGE);
+	process.exit(0);
+}
+if (argv.includes("--version") || argv.includes("-v")) {
+	const pkg = fileURLToPath(new URL("../package.json", import.meta.url));
+	console.log(JSON.parse(readFileSync(pkg, "utf8")).version);
+	process.exit(0);
+}
 
 const VALUE_FLAGS = new Set(["--map", "--repo", "--statuses", "--status"]);
 const flags: Record<string, string> = {};
@@ -40,6 +73,12 @@ if (sub === "init") {
 	if (result.scriptsAdded.length) console.log(`package.json scripts added: ${result.scriptsAdded.join(", ")}`);
 	console.log("next: write the first node, then run features:check — it fails until the map is real");
 	process.exit(0);
+}
+
+if (!existsSync(mapPath)) {
+	console.error(`map not found: ${mapPath}`);
+	console.error("run \`domain-ts init\` here, or pass --map <path>");
+	process.exit(1);
 }
 
 type MapModule = {

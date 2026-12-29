@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { flatten, makeDsl, type MapKeys } from "../src/dsl.ts";
@@ -169,6 +169,29 @@ test("nodeBlock: a queried parent lists its child keys", () => {
 	expect(block).toContain("- `controls-button` [live]");
 	expect(block).toContain("- does: the primary action button");
 	expect(block).toContain("- children: controls-button-icon");
+});
+
+test("cli: --version / --help answer without a map, and a missing map is a clean error", () => {
+	const cli = join(import.meta.dir, "..", "src", "cli.ts");
+	const pkg = JSON.parse(readFileSync(join(import.meta.dir, "..", "package.json"), "utf8")) as {
+		version: string;
+	};
+	const version = Bun.spawnSync(["bun", "run", cli, "--version"]);
+	expect(version.exitCode).toBe(0);
+	expect(version.stdout.toString().trim()).toBe(pkg.version);
+	const help = Bun.spawnSync(["bun", "run", cli, "--help"]);
+	expect(help.exitCode).toBe(0);
+	expect(help.stdout.toString()).toContain("usage: domain-ts");
+	const missing = Bun.spawnSync([
+		"bun",
+		"run",
+		cli,
+		"render",
+		"--map",
+		join(tmpdir(), "domain-ts-no-such-map.ts"),
+	]);
+	expect(missing.exitCode).toBe(1);
+	expect(missing.stderr.toString()).toContain("map not found");
 });
 
 test("init writes the template once and refuses to overwrite", async () => {
