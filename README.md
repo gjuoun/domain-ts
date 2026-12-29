@@ -64,13 +64,19 @@ Everything else (`does`, `ui`, `api`, `kind`, `test`, `fields`, `see`, `gaps`) i
 ## CLI
 
 ```bash
-npx domain-ts render --map docs/features/map.ts            # markdown view
+npx domain-ts render --map docs/features/map.ts            # markdown view — every field
 npx domain-ts check  --map docs/features/map.ts            # structure gate
 npx domain-ts drift  --map docs/features/map.ts --repo .   # pointer gate
 npx domain-ts query session-ws-protocol --map docs/features/map.ts
+npx domain-ts query ws-protocol --map docs/features/map.ts # partial term → the node, or candidates
+npx domain-ts list --map docs/features/map.ts              # every key: key [status] — does
 ```
 
 Three gates: `check` (status, `entry`, `expect`, dangling `dependsOn`), `drift` (`entry` file exists), and `tsc` (the map is a typed module: `MapKeys<typeof map>` is the union of every key path, and `Def<MyFields>` makes every node — children included — carry your fields).
+
+`render` writes the generated view: every field, in declaration order — the core three plus your repo vocabulary. Arrays of objects become sub-bullets, scalars join with ` · `, and `entry` renders as `file#symbol`.
+
+`query <term>` takes one or more terms. An exact key prints its node block; otherwise the term is matched against the key and every field value (whitespace-separated tokens all have to match) — one hit prints the node, several print a candidate list (`key [status] — does`), none exits 1. `--json` prints the structured `{ key, area, depth, def, parent, ancestors }` hit instead (an array when a term has several hits). `list` (or `query` with no key) prints the whole index; `--status <s>` filters it.
 
 ## Example
 
@@ -83,6 +89,7 @@ The **generation flow** — interviewing the repo, enumerating surfaces, writing
 ## Versioning
 
 - 0.x: a `Def` shape change is major, a new gate is minor.
+- 0.4.0: `render` prints every field (repo vocabulary included); `query` resolves partial terms and searches field text, prints the node block by default and `--json` for the structured hit; `list` prints the key index.
 - 0.3.0: **breaking** — core shrinks to `entry` / `dependsOn` / `expect`; `status` stays on `NodeFields`; other fields move to each repo's fields type. `entry` is required on every node and drift-checked.
 - 0.2.0: additive — typed pointers, `dependsOn`.
 
