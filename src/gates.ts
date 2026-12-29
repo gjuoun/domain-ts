@@ -1,7 +1,15 @@
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { flatten, pointerText, type FeatureMap, type Flat, type NodeFields } from "./dsl.ts";
+import {
+	flatten,
+	pointerText,
+	type Area,
+	type FeatureMap,
+	type Flat,
+	type NodeFields,
+	type Pointer,
+} from "./dsl.ts";
 
 export interface Gates<S extends string> {
 	isStatus: (value: string) => value is S;
@@ -54,32 +62,78 @@ export function drift(m: FeatureMap<NodeFields>, repo: string): string[] {
 	return out;
 }
 
+// One-line form of any field value: strings as-is, arrays joined with " · ",
+// objects as "key: value" pairs. Array-of-object fields get sub-bullets below.
+function inlineValue(v: unknown): string {
+	if (v === null) return "null";
+	if (typeof v === "string") return v;
+	if (typeof v === "number" || typeof v === "boolean") return String(v);
+	if (Array.isArray(v)) return v.map(inlineValue).join(" · ");
+	if (typeof v === "object") {
+		const entries = Object.entries(v as Record<string, unknown>).filter(([, x]) => x !== undefined);
+		return entries.map(([k, x]) => `${k}: ${inlineValue(x)}`).join(" · ");
+	}
+	return String(v);
+}
+
+function fieldLines(name: string, value: unknown, indent: string): string[] {
+	const pad = `${indent}  `;
+	const isObject = (x: unknown): boolean => x !== null && typeof x === "object";
+	if (Array.isArray(value) && value.some(isObject)) {
+		return [`${pad}- ${name}:`, ...value.map((item) => `${pad}  - ${inlineValue(item)}`)];
+	}
+	const [first, ...rest] = inlineValue(value).split("\n");
+	const lines = [`${pad}- ${name}: ${first}`];
+	for (const line of rest) lines.push(`${pad}  ${line}`);
+	return lines;
+}
+
+function nodeLines(
+	r: Flat,
+	labels: Record<string, string>,
+	indent: string,
+	withChildren: boolean,
+): string[] {
+	const def = r.def as unknown as Record<string, unknown>;
+	const status = String(def.status ?? "");
+	const lines = [`${indent}- \`${r.key}\` [${labels[status] ?? status}]`];
+	for (const [name, value] of Object.entries(def)) {
+		if (name === "status" || name === "children" || value === undefined) continue;
+		if (name === "entry") {
+			const entry = pointerText(value as Pointer);
+			if (entry) lines.push(`${indent}  - entry: ${entry}`);
+			continue;
+		}
+		lines.push(...fieldLines(name, value, indent));
+	}
+	if (withChildren && def.children && typeof def.children === "object") {
+		const kids = Object.keys(def.children as Record<string, unknown>).map((s) => `${r.key}-${s}`);
+		if (kids.length) lines.push(`${indent}  - children: ${kids.join(" · ")}`);
+	}
+	return lines;
+}
+
 export function render(m: FeatureMap<NodeFields>, labels: Record<string, string>): string {
 	const lines: string[] = ["# feature map (generated — do not edit)", ""];
 	let area = "";
 	for (const r of flatten(m)) {
 		if (r.area !== area) {
 			area = r.area;
-			lines.push(`## ${area}`, "");
+			const name = (m[area] as Area<NodeFields>).name;
+			if (lines[lines.length - 1] !== "") lines.push("");
+			lines.push(name && name !== area ? `## ${area} — ${name}` : `## ${area}`, "");
 		}
-		const pad = "  ".repeat(Math.max(0, r.depth - 1));
-		const def = r.def;
-		lines.push(`${pad}- \`${r.key}\` [${labels[def.status] ?? def.status}]`);
-		const entry = pointerText(def.entry);
-		if (entry) lines.push(`${pad}  - entry: ${entry}`);
-		if (def.dependsOn) lines.push(`${pad}  - dependsOn: ${def.dependsOn.join(" · ")}`);
-		lines.push(`${pad}  - expect: ${def.expect}`);
+		const indent = "  ".repeat(Math.max(0, r.depth - 1));
+		lines.push(...nodeLines(r, labels, indent, false));
 	}
 	return lines.join("\n");
 }
 
-export function query(
-	m: FeatureMap<NodeFields>,
-	key: string,
-): (Flat & { ancestors: string[] }) | null {
-	const rows = flatten(m);
-	const hit = rows.find((r) => r.key === key);
-	if (!hit) return null;
+export interface Hit extends Flat {
+	readonly ancestors: string[];
+}
+
+function withAncestors(rows: Flat[], hit: Flat): Hit {
 	const ancestors: string[] = [];
 	let parent = hit.parent;
 	while (parent) {
@@ -87,4 +141,32 @@ export function query(
 		parent = rows.find((r) => r.key === parent)?.parent;
 	}
 	return { ...hit, ancestors };
+}
+
+export function query(m: FeatureMap<NodeFields>, key: string): Hit | null {
+	const rows = flatten(m);
+	const hit = rows.find((r) => r.key === key);
+	return hit ? withAncestors(rows, hit) : null;
+}
+
+// Substring search over key + every field value; whitespace-separated tokens all
+// have to match (AND). Exact keys are the caller's job (query) — this is the fallback.
+export function search(m: FeatureMap<NodeFields>, term: string): Hit[] {
+	const rows = flatten(m);
+	const tokens = term.toLowerCase().split(/\s+/).filter(Boolean);
+	if (!tokens.length) return [];
+	const haystack = (r: Flat): string => {
+		const { children: _children, ...rest } = r.def as unknown as Record<string, unknown>;
+		return `${r.key} ${JSON.stringify(rest)}`.toLowerCase();
+	};
+	return rows
+		.filter((r) => {
+			const text = haystack(r);
+			return tokens.every((t) => text.includes(t));
+		})
+		.map((r) => withAncestors(rows, r));
+}
+
+export function nodeBlock(r: Flat, labels: Record<string, string>): string {
+	return nodeLines(r, labels, "", true).join("\n");
 }

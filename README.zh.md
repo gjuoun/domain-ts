@@ -64,13 +64,19 @@ core 只认三个字段 —— `entry`、`dependsOn`、`expect` —— 加上你
 ## CLI
 
 ```bash
-npx domain-ts render --map docs/features/map.ts            # markdown 视图
+npx domain-ts render --map docs/features/map.ts            # markdown 视图 —— 所有字段
 npx domain-ts check  --map docs/features/map.ts            # 结构闸
 npx domain-ts drift  --map docs/features/map.ts --repo .   # 指针闸
 npx domain-ts query session-ws-protocol --map docs/features/map.ts
+npx domain-ts query ws-protocol --map docs/features/map.ts # 部分匹配 → 直接给节点，或候选列表
+npx domain-ts list --map docs/features/map.ts              # 全部 key：key [status] — does
 ```
 
 三个闸：`check`（status、`entry`、`expect`、悬空的 `dependsOn`）、`drift`（`entry` 文件存在）、`tsc`（map 是有类型的模块：`MapKeys<typeof map>` 是所有 key 路径的联合类型，`Def<MyFields>` 让每个节点——含 children——都带上你的字段）。
+
+`render` 写出生成视图：按声明顺序打全部字段 —— core 三个加上你自己的 repo 词汇。对象数组打成子条目，标量用 ` · ` 连接，`entry` 打成 `file#symbol`。
+
+`query <term>` 接受一个或多个词：精确命中 key 就打节点块；否则拿词去匹配 key 和所有字段值（空白分隔的多个词要全部命中）—— 单命中打节点，多命中打候选列表（`key [status] — does`），零命中退出码 1。`--json` 打结构化 `{ key, area, depth, def, parent, ancestors }` 命中（一个词多命中时是数组）。`list`（或 `query` 不带 key）打全量索引；`--status <s>` 过滤。
 
 ## 例子
 
@@ -83,6 +89,7 @@ npx domain-ts query session-ws-protocol --map docs/features/map.ts
 ## 版本
 
 - 0.x：`Def` 形状变更 = major，新增闸 = minor。
+- 0.4.0：`render` 打全部字段（含 repo 词汇）；`query` 支持部分词并搜字段文本，默认打节点块、`--json` 给结构化命中；新增 `list` 索引。
 - 0.3.0：**破坏性变更** —— core 收缩为 `entry` / `dependsOn` / `expect`；`status` 留在 `NodeFields`；其余字段移入各 repo 的字段类型。`entry` 每个节点必填并被 drift 校验。
 - 0.2.0：纯增量 —— 指针对象形态、`dependsOn`。
 
