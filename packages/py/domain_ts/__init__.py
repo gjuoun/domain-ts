@@ -13,7 +13,7 @@ from .canonical import (
     stringify_canonical,
     to_canonical,
 )
-from .dsl import Dsl, Flat, area, dedup, define_map, feature, flatten, make_dsl
+from .dsl import Dsl, Flat, area, dedup, define_map, feature, flatten, make_dsl, nodes
 from .gates import check, drift, list_rows, node_block, render, summary
 
 __version__ = "0.4.1"
@@ -39,6 +39,7 @@ __all__ = [
     "list_rows",
     "make_dsl",
     "node_block",
+    "nodes",
     "parse_canonical",
     "render",
     "stringify_canonical",
