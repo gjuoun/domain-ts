@@ -1,0 +1,59 @@
+{
+  "keys": [
+    "alpha-broken",
+    "alpha-dep",
+    "alpha-node",
+    "alpha-node-sub",
+    "alpha-noentry"
+  ],
+  "flatten": [
+    {
+      "key": "alpha-node",
+      "area": "alpha",
+      "depth": 1,
+      "parent": "alpha"
+    },
+    {
+      "key": "alpha-node-sub",
+      "area": "alpha",
+      "depth": 2,
+      "parent": "alpha-node"
+    },
+    {
+      "key": "alpha-node-sub",
+      "area": "alpha",
+      "depth": 1,
+      "parent": "alpha"
+    },
+    {
+      "key": "alpha-broken",
+      "area": "alpha",
+      "depth": 1,
+      "parent": "alpha"
+    },
+    {
+      "key": "alpha-noentry",
+      "area": "alpha",
+      "depth": 1,
+      "parent": "alpha"
+    },
+    {
+      "key": "alpha-dep",
+      "area": "alpha",
+      "depth": 1,
+      "parent": "alpha"
+    }
+  ],
+  "check": [
+    "dangling dependsOn: alpha-dep -> alpha-ghost",
+    "duplicate key: alpha-node-sub",
+    "illegal status: alpha-node-sub = bogus",
+    "missing entry: alpha-broken",
+    "missing entry: alpha-noentry",
+    "missing expect: alpha-broken",
+    "missing expect: alpha-node-sub"
+  ],
+  "drift": [
+    "missing entry file: alpha-node-sub -> src/missing.ts"
+  ]
+}
