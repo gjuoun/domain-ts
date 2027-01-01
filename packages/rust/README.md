@@ -49,23 +49,17 @@ Flags: `--statuses a,b` overrides the status vocabulary; `--help`, `--version`.
 ## Native builder
 
 ```rust
-use domain_ts_rust::{make_dsl, stringify_canonical, to_canonical};
-use serde_json::json;
+use domain_ts_rust::{feature_map, stringify_canonical, to_canonical};
 
-let dsl = make_dsl(&["live", "wip"]);
-let map = dsl.define_map(vec![(
-    "storefront",
-    dsl.area(
-        "Storefront",
-        json!({
-            "home": dsl.feature(json!({
-                "status": "live",
-                "entry": "src/home.ts",
-                "expect": "today's catch lists the fish in stock"
-            }))
-        }),
-    ),
-)]);
+let map = feature_map! {
+    storefront: "Storefront" {
+        home: {
+            status: "live",
+            entry: "src/home.ts",
+            expect: "today's catch lists the fish in stock"
+        }
+    }
+};
 
 let labels = vec![("live".to_string(), "可用".to_string())];
 let statuses = vec!["live".to_string(), "wip".to_string()];
