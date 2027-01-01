@@ -1,0 +1,50 @@
+{
+  "keys": [
+    "alpha-only",
+    "zeta-first",
+    "zeta-first-a",
+    "zeta-first-b",
+    "zeta-first-b-deep",
+    "zeta-second"
+  ],
+  "flatten": [
+    {
+      "key": "zeta-second",
+      "area": "zeta",
+      "depth": 1,
+      "parent": "zeta"
+    },
+    {
+      "key": "zeta-first",
+      "area": "zeta",
+      "depth": 1,
+      "parent": "zeta"
+    },
+    {
+      "key": "zeta-first-b",
+      "area": "zeta",
+      "depth": 2,
+      "parent": "zeta-first"
+    },
+    {
+      "key": "zeta-first-b-deep",
+      "area": "zeta",
+      "depth": 3,
+      "parent": "zeta-first-b"
+    },
+    {
+      "key": "zeta-first-a",
+      "area": "zeta",
+      "depth": 2,
+      "parent": "zeta-first"
+    },
+    {
+      "key": "alpha-only",
+      "area": "alpha",
+      "depth": 1,
+      "parent": "alpha"
+    }
+  ],
+  "check": [],
+  "drift": []
+}

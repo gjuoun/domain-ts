@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "map": {
+    "gateway": {
+      "name": "Gateway",
+      "nodes": {
+        "http-api": {
+          "status": "live",
+          "entry": "src/http.ts",
+          "expect": "ok"
+        },
+        "cli": {
+          "status": "live",
+          "entry": {
+            "file": "src/cli.ts",
+            "symbol": "main"
+          },
+          "expect": "ok"
+        },
+        "missing": {
+          "status": "live",
+          "entry": "src/gone.ts",
+          "expect": "ok"
+        },
+        "missing-symbol": {
+          "status": "live",
+          "entry": {
+            "file": "src/gone-symbol.ts",
+            "symbol": "X"
+          },
+          "expect": "ok"
+        },
+        "empty": {
+          "status": "live",
+          "entry": "",
+          "expect": "ok"
+        },
+        "parent": {
+          "status": "live",
+          "entry": "src/http.ts",
+          "expect": "ok",
+          "children": {
+            "child": {
+              "status": "live",
+              "entry": "src/child-gone.ts",
+              "expect": "ok"
+            }
+          }
+        },
+        "api-only": {
+          "status": "live",
+          "entry": "src/http.ts",
+          "api": "GET /health",
+          "expect": "ok"
+        }
+      }
+    }
+  },
+  "statuses": [
+    "live"
+  ]
+}

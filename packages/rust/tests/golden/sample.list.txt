@@ -1,0 +1,6 @@
+storefront-home [可用] — landing page: today's catch, opening hours, delivery radius
+storefront-catalog [可用] — browse every fish the shop sells, filterable and sortable
+storefront-catalog-filter [可用] — narrows the catalog by species and availability
+storefront-catalog-sort [进行中] — orders the grid by price per kg or arrival date
+checkout-cart [可用] — adds a fish to the cart and recalculates the total
+data-schema [可用] — the tables behind the shop

@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "map": {
+    "alpha": {
+      "name": "Alpha",
+      "nodes": {
+        "node": {
+          "status": "live",
+          "entry": "src/present.ts",
+          "expect": "ok",
+          "children": {
+            "sub": {
+              "status": "wip",
+              "entry": "src/missing.ts",
+              "expect": "ok"
+            }
+          }
+        },
+        "node-sub": {
+          "status": "bogus",
+          "entry": "src/present.ts"
+        },
+        "broken": {
+          "status": "live",
+          "entry": "",
+          "expect": ""
+        },
+        "noentry": {
+          "status": "live",
+          "expect": "x"
+        },
+        "dep": {
+          "status": "live",
+          "entry": "src/present.ts",
+          "dependsOn": [
+            "alpha-ghost"
+          ],
+          "expect": "x"
+        }
+      }
+    }
+  },
+  "statuses": [
+    "live",
+    "wip"
+  ]
+}

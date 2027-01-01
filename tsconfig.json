@@ -8,8 +8,17 @@
     "noUncheckedIndexedAccess": true,
     "allowImportingTsExtensions": true,
     "skipLibCheck": true,
-    "types": ["bun"]
+    "types": [
+      "bun"
+    ]
   },
-  "include": ["src/**/*.ts", "examples/**/*.ts", "test/**/*.ts"],
-  "exclude": ["node_modules"]
+  "include": [
+    "packages/ts/src/**/*.ts",
+    "packages/ts/examples/**/*.ts",
+    "packages/ts/test/**/*.ts",
+    "conformance/**/*.ts"
+  ],
+  "exclude": [
+    "node_modules"
+  ]
 }

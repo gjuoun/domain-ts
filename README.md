@@ -67,9 +67,11 @@ Everything else (`does`, `ui`, `api`, `kind`, `test`, `fields`, `see`, `gaps`) i
 npx domain-ts render --map docs/features/map.ts            # markdown view — every field
 npx domain-ts check  --map docs/features/map.ts            # structure gate
 npx domain-ts drift  --map docs/features/map.ts --repo .   # pointer gate
+npx domain-ts export --map docs/features/map.ts --out map.json # canonical JSON (stdout without --out)
 npx domain-ts query session-ws-protocol --map docs/features/map.ts
 npx domain-ts query ws-protocol --map docs/features/map.ts # partial term → the node, or candidates
 npx domain-ts list --map docs/features/map.ts              # every key: key [status] — does
+npx domain-ts check  --map map.json                        # canonical JSON in — every command reads it
 ```
 
 Three gates: `check` (status, `entry`, `expect`, dangling `dependsOn`), `drift` (`entry` file exists), and `tsc` (the map is a typed module: `MapKeys<typeof map>` is the union of every key path, and `Def<MyFields>` makes every node — children included — carry your fields).
@@ -78,9 +80,43 @@ Three gates: `check` (status, `entry`, `expect`, dangling `dependsOn`), `drift` 
 
 `query <term>` takes one or more terms. An exact key prints its node block; otherwise the term is matched against the key and every field value (whitespace-separated tokens all have to match) — one hit prints the node, several print a candidate list (`key [status] — does`), none exits 1. `--json` prints the structured `{ key, area, depth, def, parent, ancestors }` hit instead (an array when a term has several hits). `list` (or `query` with no key) prints the whole index; `--status <s>` filters it.
 
+**JSON in and out.** `export --map <map.ts> [--out <path>]` prints the canonical JSON document ([`spec/README.md`](spec/README.md)) to stdout, or writes it to `--out`; labels and statuses come from the map module (`LABELS` / `STATUSES`) or `--statuses`. `--map` accepts either a `.ts` map module or a canonical `.json` document for every command — `render`, `check`, `drift`, `export`, `query`, `list` — so a map exported by TypeScript is the same JSON the other language packages consume.
+
 ## Example
 
-[`examples/fish-shop.ts`](examples/fish-shop.ts) — a full-stack map: storefront, checkout, account, staff admin, and the API and tables behind them, in one tree. Copy it and rename the fields to your domain; the generic core is what you keep.
+[`packages/ts/examples/fish-shop.ts`](packages/ts/examples/fish-shop.ts) — a full-stack map: storefront, checkout, account, staff admin, and the API and tables behind them, in one tree. Copy it and rename the fields to your domain; the generic core is what you keep.
+
+## Language packages
+
+The canonical JSON contract ([`spec/README.md`](spec/README.md)) is implemented natively outside TypeScript — no TS runtime needed. `bash conformance/run-all.sh` is the baseline: it discovers `conformance/run-*.sh`, runs **ts, py, go, rust as required** (a missing runner or any failing step exits non-zero immediately) and treats **grace as optional** — it prints a `SKIP` line and exits 0 when `GRACE` is unset or no grace compiler is found, and never reports a pass for it. Each `run-<lang>.sh` runs its language's native tests and fmt/lint (`bun test` + `bunx tsc --noEmit` in `run-ts.sh`, `python3 -m unittest` in `run-py.sh`, `gofmt -l` / `go vet` / `go test` in `run-go.sh`, `cargo test` in `run-rust.sh`); `run-all.sh` only adds `cargo clippy -- -D warnings`, which the runners do not cover.
+
+### Tier 1 parity (conformance-gated)
+
+Every runner loads `conformance/fixtures/<name>.json`, compares `flatten` (exact), `keys` (sorted unique), `check` and `drift` (sorted, duplicates kept) with `<name>.expected.json`, and is executed by `run-all.sh`:
+
+| Package | Language | Tier 1 fixtures | Runner | Native tests + fmt/lint | `run-all.sh` |
+| --- | --- | --- | --- | --- | --- |
+| `packages/ts` | TypeScript | reference implementation | `conformance/run-ts.sh` | `bun test`, `bunx tsc --noEmit` | required |
+| `packages/py` | Python | matches fixtures | `conformance/run-py.sh` | `python3 -m unittest` | required |
+| `packages/go` | Go | matches fixtures | `conformance/run-go.sh` | `gofmt -l`, `go vet`, `go test` | required |
+| `packages/rust` | Rust | matches fixtures | `conformance/run-rust.sh` | `cargo test`, `cargo clippy -- -D warnings` | required |
+| `packages/grace` | Grace (egoist/grace) | implemented; passes when `GRACE` points at a built compiler | `conformance/run-grace.sh` | covered by the runner | optional — `SKIP` unless `GRACE` points at a grace compiler |
+
+Grace is optional: `conformance/run-grace.sh` is wired into `run-all.sh`, which prints `SKIP: conformance/run-grace.sh (... optional language)` and exits 0 when `GRACE` is unset or no grace binary is found. When `GRACE` points at a built grace compiler (build it from source: `git clone https://github.com/egoist/grace && cd grace && sh bootstrap/build.sh`, binary at `build/grace`), `run-all.sh` runs the runner and it passes: Tier 1 fixtures, the example builder (`sample.json` regenerated byte-identically), and the CLI `check`/`drift`/`render`/`list`/`flatten` on `sample.json`.
+
+### Tier 2 parity (not conformance-gated — gaps listed)
+
+Tier 2 (render / query / list / export) has no cross-language fixture contract; `spec/README.md` §6 keeps it out of Tier 1 conformance. Coverage differs by package, and the missing surface is listed as a gap, not hidden:
+
+| Package | render | list | query / search | export (`map → JSON`) | `init` | How Tier 2 is checked |
+| --- | --- | --- | --- | --- | --- | --- |
+| `packages/ts` | yes (reference) | yes | yes (partial terms, field search, `--json`) | yes (`export`, `--out`) | yes | TS unit tests (`packages/ts/test`) |
+| `packages/py` | yes | yes | **gap — not implemented** | n/a — reads canonical JSON; native builder emits it | **gap** | `render`/`list` against TS-generated goldens in unittest |
+| `packages/go` | yes | yes | **gap — not implemented** | n/a | **gap** | `render`/`list` compared with the reference output in `go test`; smoke-run in `run-go.sh` |
+| `packages/rust` | yes | yes | **gap — not implemented** | n/a | **gap** | `render`/`list` against TS-generated goldens in `cargo test` (plus a `flatten` CLI) |
+| `packages/grace` | implemented per package README | implemented per package README | **gap — not implemented** | n/a | **gap** | smoke-tested by `run-grace.sh` (`render`/`list`/`flatten` run on `sample.json`, no golden diff); requires `GRACE` |
+
+Known Tier 2 gaps, stated plainly: only TypeScript implements `query`/search, `export`, and `init`; Python, Go, Rust and Grace have no query search, so partial-term lookup and structured `--json` hits are TS-only. Go has no `flatten` subcommand (flatten lives in its library and fixtures); Python, Rust and Grace add `flatten --map` as JSON rows. Grace Tier 2 is smoke-tested (no golden diff) when `GRACE` points at a built compiler. Python and Rust render/list are pinned to TS-generated goldens; Go pins its render/list inside `go test`; none of them is a cross-language Tier 2 conformance suite yet.
 
 ## What is not in the SDK
 

@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { flatten, makeDsl, type FeatureMap, type Flat } from "./dsl.ts";
 import { check, drift, nodeBlock, query, render, search, type Hit } from "./gates.ts";
 import { init } from "./init.ts";
+import { parseCanonical, stringifyCanonical, toCanonical } from "./json.ts";
 
 const argv = process.argv.slice(2);
 
@@ -16,6 +17,7 @@ commands:
   render              print the generated markdown view (every field)
   check               structure gate: status, entry, expect, dangling dependsOn
   drift               pointer gate: every entry file exists
+  export              print the canonical JSON form of a map (--out <path> writes it)
   query <term...>     exact key → node block; otherwise search key + field text
                       (--json for the structured hit; no term → list every key)
   list                every key: key [status] — does (--status <s> filters)
@@ -26,6 +28,7 @@ options:
   --repo <path>       repo root for drift (default .)
   --statuses <a,b>    status vocabulary override
   --json              structured output for query / list
+  --out <path>        write export output to a file instead of stdout
   --version, -v       print the package version
   --help, -h          print this help
 `;
@@ -40,7 +43,7 @@ if (argv.includes("--version") || argv.includes("-v")) {
 	process.exit(0);
 }
 
-const VALUE_FLAGS = new Set(["--map", "--repo", "--statuses", "--status"]);
+const VALUE_FLAGS = new Set(["--map", "--repo", "--statuses", "--status", "--out"]);
 const flags: Record<string, string> = {};
 const positional: string[] = [];
 for (let i = 0; i < argv.length; i++) {
@@ -87,7 +90,18 @@ type MapModule = {
 	STATUSES?: readonly string[];
 };
 
-const mod = (await import(pathToFileURL(mapPath).href)) as MapModule;
+let mod: MapModule;
+if (mapPath.endsWith(".json")) {
+	try {
+		const loaded = parseCanonical(readFileSync(mapPath, "utf8"));
+		mod = { map: loaded.map, LABELS: loaded.labels, STATUSES: loaded.statuses };
+	} catch (err) {
+		console.error(`invalid canonical map: ${mapPath}: ${err instanceof Error ? err.message : String(err)}`);
+		process.exit(1);
+	}
+} else {
+	mod = (await import(pathToFileURL(mapPath).href)) as MapModule;
+}
 if (!mod.map) {
 	console.error(`no \`map\` export in ${mapPath}`);
 	process.exit(1);
@@ -112,7 +126,18 @@ const summary = (r: Flat): string => {
 	return `${r.key} [${labels[status] ?? status}]${text ? ` — ${oneLine(text)}` : ""}`;
 };
 
-if (sub === "render") {
+if (sub === "export") {
+	const doc = toCanonical(mod.map, { labels, statuses: vocabulary });
+	const out = stringifyCanonical(doc);
+	const outPath = flags["--out"];
+	if (outPath) {
+		writeFileSync(resolve(outPath), out);
+		console.log(`wrote: ${outPath}`);
+	} else {
+		process.stdout.write(out);
+	}
+	process.exit(0);
+} else if (sub === "render") {
 	console.log(render(mod.map, labels));
 } else if (sub === "check") {
 	const problems = check(mod.map, { isStatus });
@@ -157,6 +182,6 @@ if (sub === "render") {
 	if (chunks.length) console.log(chunks.join("\n\n"));
 	process.exit(code);
 } else {
-	console.error(`unknown subcommand: ${sub} (init | render | check | drift | query | list)`);
+	console.error(`unknown subcommand: ${sub} (init | render | check | drift | export | query | list)`);
 	process.exit(1);
 }

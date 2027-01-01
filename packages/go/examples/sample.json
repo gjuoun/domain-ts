@@ -1,0 +1,79 @@
+{
+  "version": 1,
+  "map": {
+    "storefront": {
+      "name": "Storefront",
+      "nodes": {
+        "home": {
+          "status": "live",
+          "does": "landing page",
+          "entry": "src/home.ts",
+          "expect": "the landing page renders"
+        },
+        "catalog": {
+          "status": "live",
+          "does": "browse every fish",
+          "entry": {
+            "file": "src/catalog.ts",
+            "symbol": "Catalog"
+          },
+          "dependsOn": [
+            "storefront-home"
+          ],
+          "expect": "an empty filter result shows the empty state",
+          "children": {
+            "filter": {
+              "status": "live",
+              "does": "narrows the catalog",
+              "entry": "src/filter.ts",
+              "dependsOn": [
+                "storefront-catalog"
+              ],
+              "expect": "choosing salmon keeps only salmon"
+            },
+            "sort": {
+              "status": "wip",
+              "does": "orders the grid",
+              "entry": "src/sort.ts",
+              "dependsOn": [
+                "storefront-catalog-filter"
+              ],
+              "expect": "switching sort reorders the grid"
+            }
+          }
+        },
+        "promo": {
+          "status": "stub",
+          "does": "seasonal banner",
+          "entry": "src/promo.ts",
+          "expect": "the banner hides when there is no promotion"
+        }
+      }
+    },
+    "data": {
+      "name": "Data",
+      "nodes": {
+        "schema": {
+          "status": "live",
+          "does": "the tables behind the shop",
+          "entry": "src/schema.sql",
+          "fields": [
+            "fish",
+            "stock"
+          ],
+          "expect": "orders keep the price at the time of sale"
+        }
+      }
+    }
+  },
+  "statuses": [
+    "live",
+    "wip",
+    "stub"
+  ],
+  "labels": {
+    "live": "可用",
+    "wip": "进行中",
+    "stub": "占位"
+  }
+}

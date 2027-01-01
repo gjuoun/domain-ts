@@ -1,0 +1,95 @@
+{
+  "version": 1,
+  "map": {
+    "storefront": {
+      "name": "Storefront",
+      "nodes": {
+        "home": {
+          "status": "live",
+          "does": "landing page: today's catch, opening hours, delivery radius",
+          "entry": "src/home.ts",
+          "expect": "today's catch lists the fish the shop actually has in stock"
+        },
+        "catalog": {
+          "status": "live",
+          "does": "browse every fish the shop sells, filterable and sortable",
+          "entry": {
+            "file": "src/catalog.ts",
+            "symbol": "Catalog"
+          },
+          "checks": [
+            {
+              "file": "src/filter.ts",
+              "assertion": "an empty filter result shows the empty state"
+            }
+          ],
+          "expect": "an empty filter result shows the empty state, not a blank page",
+          "children": {
+            "filter": {
+              "status": "live",
+              "does": "narrows the catalog by species and availability",
+              "entry": "src/filter.ts",
+              "dependsOn": [
+                "storefront-catalog"
+              ],
+              "expect": "choosing salmon shows only salmon"
+            },
+            "sort": {
+              "status": "wip",
+              "does": "orders the grid by price per kg or arrival date",
+              "entry": "src/sort.ts",
+              "dependsOn": [
+                "storefront-catalog-filter"
+              ],
+              "gaps": [
+                "tie-break rule for equal prices is not decided yet"
+              ],
+              "expect": "switching sort reorders the first row"
+            }
+          }
+        }
+      }
+    },
+    "checkout": {
+      "name": "Checkout",
+      "nodes": {
+        "cart": {
+          "status": "live",
+          "api": {
+            "method": "POST",
+            "path": "/api/cart"
+          },
+          "does": "adds a fish to the cart and recalculates the total",
+          "entry": "src/cart.ts",
+          "dependsOn": [
+            "storefront-catalog"
+          ],
+          "expect": "adding 1.5 kg updates the total to 1.5x the per-kg price"
+        }
+      }
+    },
+    "data": {
+      "name": "Data",
+      "nodes": {
+        "schema": {
+          "status": "live",
+          "does": "the tables behind the shop",
+          "entry": "src/schema.sql",
+          "fields": [
+            "fish",
+            "stock"
+          ],
+          "expect": "orders keep the price at the time of sale"
+        }
+      }
+    }
+  },
+  "statuses": [
+    "live",
+    "wip"
+  ],
+  "labels": {
+    "live": "可用",
+    "wip": "进行中"
+  }
+}

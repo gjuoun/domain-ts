@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "map": {
+    "zeta": {
+      "name": "Zeta",
+      "nodes": {
+        "second": {
+          "status": "live",
+          "entry": "src/z-second.ts",
+          "expect": "second renders"
+        },
+        "first": {
+          "status": "live",
+          "entry": "src/z-first.ts",
+          "expect": "first renders",
+          "children": {
+            "b": {
+              "status": "live",
+              "entry": "src/z-first-b.ts",
+              "expect": "b renders",
+              "children": {
+                "deep": {
+                  "status": "live",
+                  "entry": "src/deep.ts",
+                  "expect": "deep renders"
+                }
+              }
+            },
+            "a": {
+              "status": "live",
+              "entry": "src/z-first-a.ts",
+              "expect": "a renders"
+            }
+          }
+        }
+      }
+    },
+    "alpha": {
+      "name": "Alpha",
+      "nodes": {
+        "only": {
+          "status": "live",
+          "entry": "src/alpha.ts",
+          "expect": "only renders"
+        }
+      }
+    }
+  },
+  "statuses": [
+    "live"
+  ]
+}

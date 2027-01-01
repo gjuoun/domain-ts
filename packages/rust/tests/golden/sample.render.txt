@@ -1,0 +1,42 @@
+# feature map (generated — do not edit)
+
+## storefront — Storefront
+
+- `storefront-home` [可用]
+  - does: landing page: today's catch, opening hours, delivery radius
+  - entry: src/home.ts
+  - expect: today's catch lists the fish the shop actually has in stock
+- `storefront-catalog` [可用]
+  - does: browse every fish the shop sells, filterable and sortable
+  - entry: src/catalog.ts#Catalog
+  - checks:
+    - file: src/filter.ts · assertion: an empty filter result shows the empty state
+  - expect: an empty filter result shows the empty state, not a blank page
+  - `storefront-catalog-filter` [可用]
+    - does: narrows the catalog by species and availability
+    - entry: src/filter.ts
+    - dependsOn: storefront-catalog
+    - expect: choosing salmon shows only salmon
+  - `storefront-catalog-sort` [进行中]
+    - does: orders the grid by price per kg or arrival date
+    - entry: src/sort.ts
+    - dependsOn: storefront-catalog-filter
+    - gaps: tie-break rule for equal prices is not decided yet
+    - expect: switching sort reorders the first row
+
+## checkout — Checkout
+
+- `checkout-cart` [可用]
+  - api: method: POST · path: /api/cart
+  - does: adds a fish to the cart and recalculates the total
+  - entry: src/cart.ts
+  - dependsOn: storefront-catalog
+  - expect: adding 1.5 kg updates the total to 1.5x the per-kg price
+
+## data — Data
+
+- `data-schema` [可用]
+  - does: the tables behind the shop
+  - entry: src/schema.sql
+  - fields: fish · stock
+  - expect: orders keep the price at the time of sale

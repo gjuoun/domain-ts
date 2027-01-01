@@ -1,65 +1,21 @@
 {
-  "name": "@gjuoun/domain-ts",
+  "name": "domain-ts-monorepo",
+  "private": true,
   "version": "0.4.1",
-  "description": "Feature map as a typed domain language: nested objects derive keys, gates prove the map still points at the repo",
   "type": "module",
   "license": "MIT",
-  "author": "Jun Guo",
-  "bin": {
-    "domain-ts": "./dist/cli.js"
-  },
-  "exports": {
-    ".": {
-      "types": "./dist/dsl.d.ts",
-      "import": "./dist/dsl.js"
-    },
-    "./gates": {
-      "types": "./dist/gates.d.ts",
-      "import": "./dist/gates.js"
-    }
-  },
+  "workspaces": [
+    "packages/*"
+  ],
   "scripts": {
-    "check": "bun run src/cli.ts check --map examples/super-web.ts --repo ~/code/gjuoun/super-web",
-    "drift": "bun run src/cli.ts drift --map examples/super-web.ts --repo ~/code/gjuoun/super-web",
-    "render": "bun run src/cli.ts render --map examples/super-web.ts",
-    "test": "bun test",
-    "typecheck": "bunx tsc --noEmit",
-    "check:fish": "bun run src/cli.ts check --map examples/fish-shop.ts",
-    "render:fish": "bun run src/cli.ts render --map examples/fish-shop.ts",
-    "check:backend": "bun run src/cli.ts check --map examples/backend-service.ts",
-    "check:component": "bun run src/cli.ts check --map examples/component-library.ts",
-    "render:component": "bun run src/cli.ts render --map examples/component-library.ts",
-    "build": "tsc -p tsconfig.build.json",
-    "prepublishOnly": "bun run typecheck && bun run build && bun test",
-    "prepare": "tsc -p tsconfig.build.json"
+    "test": "cd packages/ts && bun test",
+    "typecheck": "cd packages/ts && bunx tsc --noEmit",
+    "conformance:ts": "bash conformance/run-ts.sh",
+    "build": "cd packages/ts && bun run build"
   },
   "devDependencies": {
     "@types/bun": "latest",
     "typescript": "^5",
     "@types/node": "^26.6.11"
-  },
-  "engines": {
-    "node": ">=22.18",
-    "bun": ">=1.3.0"
-  },
-  "main": "./dist/dsl.js",
-  "types": "./dist/dsl.d.ts",
-  "files": [
-    "dist",
-    "README.md",
-    "README.zh.md",
-    "LICENSE"
-  ],
-  "sideEffects": false,
-  "publishConfig": {
-    "access": "public"
-  },
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/gjuoun/domain-ts.git"
-  },
-  "homepage": "https://github.com/gjuoun/domain-ts#readme",
-  "bugs": {
-    "url": "https://github.com/gjuoun/domain-ts/issues"
   }
 }

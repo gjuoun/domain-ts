@@ -1,0 +1,70 @@
+{
+  "keys": [
+    "gateway-api-only",
+    "gateway-cli",
+    "gateway-empty",
+    "gateway-http-api",
+    "gateway-missing",
+    "gateway-missing-symbol",
+    "gateway-parent",
+    "gateway-parent-child"
+  ],
+  "flatten": [
+    {
+      "key": "gateway-http-api",
+      "area": "gateway",
+      "depth": 1,
+      "parent": "gateway"
+    },
+    {
+      "key": "gateway-cli",
+      "area": "gateway",
+      "depth": 1,
+      "parent": "gateway"
+    },
+    {
+      "key": "gateway-missing",
+      "area": "gateway",
+      "depth": 1,
+      "parent": "gateway"
+    },
+    {
+      "key": "gateway-missing-symbol",
+      "area": "gateway",
+      "depth": 1,
+      "parent": "gateway"
+    },
+    {
+      "key": "gateway-empty",
+      "area": "gateway",
+      "depth": 1,
+      "parent": "gateway"
+    },
+    {
+      "key": "gateway-parent",
+      "area": "gateway",
+      "depth": 1,
+      "parent": "gateway"
+    },
+    {
+      "key": "gateway-parent-child",
+      "area": "gateway",
+      "depth": 2,
+      "parent": "gateway-parent"
+    },
+    {
+      "key": "gateway-api-only",
+      "area": "gateway",
+      "depth": 1,
+      "parent": "gateway"
+    }
+  ],
+  "check": [
+    "missing entry: gateway-empty"
+  ],
+  "drift": [
+    "missing entry file: gateway-missing -> src/gone.ts",
+    "missing entry file: gateway-missing-symbol -> src/gone-symbol.ts",
+    "missing entry file: gateway-parent-child -> src/child-gone.ts"
+  ]
+}

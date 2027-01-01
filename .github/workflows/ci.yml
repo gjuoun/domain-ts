@@ -15,7 +15,9 @@ jobs:
           bun-version: latest
       - run: bun install --frozen-lockfile
       - run: bunx tsc --noEmit
+        working-directory: packages/ts
       - run: bun test
+        working-directory: packages/ts
 
   node:
     runs-on: [self-hosted, qq]
@@ -29,10 +31,13 @@ jobs:
           node-version: 24
       - run: bun install --frozen-lockfile
       - run: bun run build
+        working-directory: packages/ts
       - name: The published artifact runs on Node
+        working-directory: packages/ts
         run: |
           node dist/cli.js check --map examples/fish-shop.ts
           node dist/cli.js render --map examples/fish-shop.ts > /dev/null
           node dist/cli.js query storefront-catalog-filter --map examples/fish-shop.ts > /dev/null
       - name: The shebang points at node, not bun
+        working-directory: packages/ts
         run: head -1 dist/cli.js | grep -qx '#!/usr/bin/env node'
