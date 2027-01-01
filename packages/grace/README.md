@@ -41,7 +41,73 @@ cd packages/grace && "$GRACE" run src/main.grace list    --map examples/sample.j
 `check` accepts `--statuses a,b`; `list` accepts `--status <s>`; `--help`
 and `--version` are supported.
 
-## Native builder
+## Declarative authoring surface
+
+`examples/sample.grace` builds the map as a `MapDoc` struct literal whose
+areas contain one `node(segment, [fields...])` call per feature, with
+children nested inline (the form closest to the TypeScript `fish-shop.ts`
+`feature({ ... children: { ... } })` example):
+
+```grace
+use lib.{MapDoc, area, node, label, status, does, entry, depends_on, expect, children}
+
+fn build() -> MapDoc {
+    MapDoc {
+        statuses: ["live", "wip"],
+        labels: [label("live", "可用")],
+        areas: [
+            area("storefront", "Storefront", [
+                node("catalog", [
+                    status("live"),
+                    does("browse every fish"),
+                    entry("src/catalog.ts"),
+                    depends_on(["storefront-home"]),
+                    expect("an empty filter result shows the empty state"),
+                    children([
+                        node("filter", [
+                            status("live"),
+                            does("narrows the catalog"),
+                            entry("src/filter.ts"),
+                            expect("choosing salmon keeps only salmon"),
+                        ]),
+                    ]),
+                ]),
+            ]),
+        ],
+    }
+}
+```
+
+Named field builders: `status`, `does`, `expect`, `entry`, `entry_symbol`,
+`depends_on`, `fields`, `string_array(name, items)`, `field(name, value)`,
+`field_raw(name, json)`, `children([nodes...])`. Node fields are emitted in
+the order they are listed; `MapDoc` emits `version`, `map`, `statuses`
+(derived from node statuses in flatten order when empty) and `labels`.
+
+### Grace floor note (forms probed on grace 0.5.7)
+
+The task bar is `fish-shop.ts`: one record/struct literal per node with
+optional keys omitted and nested `children` inline. Grace cannot express that
+exact form; the forms probed with the compiler were:
+
+| Form | Probe | Result |
+|---|---|---|
+| Struct literal with omitted optional fields | `P { x: 1, y: 2 }` on 3-field `P` | `error[missing_field]` — every field is required |
+| Struct literal default field value | `struct P { x: i64, y: i64 = 2 }` | `error[missing_field]` — defaults are not supported |
+| Functional struct update / spread | `P { x: 5, ..base }` | `..base` parses but still `error[missing_field]` |
+| Named call arguments | `f(b: 2, a: 1)` / `f(zzz: 1, qqq: 2)` | labels parse but are positional; arbitrary labels are ignored |
+| Default parameter values | `fn f(a: i64, b: i64 = 2)` | `error[arity_mismatch]` at `f(1)` |
+| Nested calls / declarative field list | `node("catalog", [status("live"), children([...])])` | works (chosen form) |
+
+So Grace has no optional-key record literal, no default arguments and no
+struct spread. The chosen form keeps every node in a single `node(...)` call
+with nested `children([...])` visible, omits optional fields by not listing
+them, and preserves declaration order — but each field is a named builder call
+inside the list rather than a `key: value` literal. That is the floor: nesting
+is visible and there is no imperative state-machine chain, yet parity with the
+TS record literal is not claimed.
+
+## Imperative builder (kept as escape hatch)
 
 ```grace
 use lib.Builder
@@ -63,7 +129,7 @@ fn build() -> Builder {
 labels and statuses; unknown fields go in verbatim via `field_raw` (valid
 JSON supplied by the caller, or `string_array` / `depends_on` /
 `entry_symbol` helpers). `canonical_json()` emits two-space indented JSON
-with a trailing newline.
+with a trailing newline. It is unchanged and still compiles.
 
 ## Checks
 
