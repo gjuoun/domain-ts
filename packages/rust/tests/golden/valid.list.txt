@@ -1,0 +1,6 @@
+storefront-home [可用] — landing page
+storefront-catalog [可用] — browse every fish
+storefront-catalog-filter [可用] — narrows the catalog
+storefront-catalog-sort [进行中] — orders the grid
+storefront-promo [占位] — seasonal banner
+data-schema [可用] — the tables behind the shop
