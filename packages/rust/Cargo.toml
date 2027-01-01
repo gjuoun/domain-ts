@@ -1,0 +1,21 @@
+[package]
+name = "domain-ts-rust"
+version = "0.4.1"
+edition = "2021"
+license = "MIT"
+description = "Canonical feature-map builder, Tier1 gates and CLI (Rust port)"
+
+[lib]
+name = "domain_ts_rust"
+path = "src/lib.rs"
+
+[[bin]]
+name = "domain-ts-rust"
+path = "src/main.rs"
+
+[[bin]]
+name = "rust-conformance"
+path = "src/bin/rust-conformance.rs"
+
+[dependencies]
+serde_json = { version = "1", features = ["preserve_order"] }
