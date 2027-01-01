@@ -1,0 +1,50 @@
+{
+  "keys": [
+    "data-schema",
+    "storefront-catalog",
+    "storefront-catalog-filter",
+    "storefront-catalog-sort",
+    "storefront-home",
+    "storefront-promo"
+  ],
+  "flatten": [
+    {
+      "key": "storefront-home",
+      "area": "storefront",
+      "depth": 1,
+      "parent": "storefront"
+    },
+    {
+      "key": "storefront-catalog",
+      "area": "storefront",
+      "depth": 1,
+      "parent": "storefront"
+    },
+    {
+      "key": "storefront-catalog-filter",
+      "area": "storefront",
+      "depth": 2,
+      "parent": "storefront-catalog"
+    },
+    {
+      "key": "storefront-catalog-sort",
+      "area": "storefront",
+      "depth": 2,
+      "parent": "storefront-catalog"
+    },
+    {
+      "key": "storefront-promo",
+      "area": "storefront",
+      "depth": 1,
+      "parent": "storefront"
+    },
+    {
+      "key": "data-schema",
+      "area": "data",
+      "depth": 1,
+      "parent": "data"
+    }
+  ],
+  "check": [],
+  "drift": []
+}
