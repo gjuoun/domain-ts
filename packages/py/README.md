@@ -42,24 +42,50 @@ Flags: `--statuses a,b` overrides the status vocabulary; `--help`, `--version`.
 
 ## Native builder
 
+The default authoring surface is keyword arguments: keys are kwargs, not quoted
+strings, and children nest by call — `examples/sample.py` reads side by side
+with `packages/ts/examples/fish-shop.ts`:
+
 ```python
-from domain_ts import make_dsl, stringify_canonical, to_canonical
+from domain_ts import area, define_map, feature, nodes, stringify_canonical, to_canonical
 
+MAP = define_map(
+    storefront=area(
+        "Storefront",
+        home=feature(
+            status="live",
+            entry="src/home.ts",
+            expect="today's catch lists the fish in stock",
+            children=nodes(
+                filter=feature(
+                    status="live",
+                    entry="src/filter.ts",
+                    expect="choosing salmon shows only salmon",
+                ),
+            ),
+        ),
+    ),
+)
+
+doc = to_canonical(MAP, labels={"live": "可用"}, statuses=["live", "wip"])
+text = stringify_canonical(doc)  # canonical JSON, 2-space indent, trailing newline
+```
+
+A segment or field name that is not a Python identifier (for example
+`price-by-weight`) is passed by unpacking kwargs:
+`nodes(**{"price-by-weight": feature(...)})` or
+`area("Storefront", **{"price-by-weight": feature(...)})`.
+
+The ms1 `make_dsl` dict API stays callable as an escape hatch, and its methods
+accept the same keyword arguments:
+
+```python
 dsl = make_dsl(["live", "wip"])
-area, feature, define_map = dsl.area, dsl.feature, dsl.define_map
-
-MAP = define_map({
-    "storefront": area("Storefront", {
-        "home": feature({
-            "status": "live",
-            "entry": "src/home.ts",
-            "expect": "today's catch lists the fish in stock",
-        }),
+MAP = dsl.define_map({
+    "storefront": dsl.area("Storefront", {
+        "home": dsl.feature({"status": "live", "entry": "src/home.ts", "expect": "..."}),
     }),
 })
-
-doc = to_canonical(MAP, labels={"live": "\u53ef\u7528"}, statuses=["live", "wip"])
-text = stringify_canonical(doc)  # canonical JSON, 2-space indent, trailing newline
 ```
 
 `to_canonical` keeps declaration order for `map`, `nodes`, `children` and every
