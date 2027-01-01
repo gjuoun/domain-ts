@@ -9,20 +9,19 @@ if str(PKG) not in sys.path:
     sys.path.insert(0, str(PKG))
 
 from domain_ts import (
+    area,
     check,
     define_map,
     drift,
     feature,
     flatten,
     make_dsl,
+    nodes,
     render,
     stringify_canonical,
     to_canonical,
 )
 
-
-def area(name, nodes):
-    return {"name": name, "nodes": nodes}
 
 
 class BuilderTest(unittest.TestCase):
@@ -167,6 +166,136 @@ class BuilderTest(unittest.TestCase):
         self.assertTrue(self.dsl.is_status("live"))
         self.assertFalse(self.dsl.is_status("bogus"))
         self.assertFalse(self.dsl.is_status(None))
+
+
+
+class KwargsDslTest(unittest.TestCase):
+    def test_kwargs_builds_the_same_map_as_ms1_dicts(self):
+        dsl = make_dsl(["live", "wip"])
+        old = dsl.define_map(
+            {
+                "store": dsl.area(
+                    "Store",
+                    {
+                        "home": dsl.feature(
+                            {
+                                "status": "live",
+                                "does": "landing page",
+                                "entry": "packages/py/README.md",
+                                "expect": "the page renders",
+                            }
+                        ),
+                        "catalog": dsl.feature(
+                            {
+                                "status": "wip",
+                                "entry": {
+                                    "file": "packages/py/README.md",
+                                    "symbol": "Tier1",
+                                },
+                                "dependsOn": ["store-home"],
+                                "expect": "filters narrow the grid",
+                                "children": {
+                                    "filter": dsl.feature(
+                                        {
+                                            "status": "live",
+                                            "entry": "packages/py/README.md",
+                                            "expect": "salmon keeps only salmon",
+                                        }
+                                    )
+                                },
+                            }
+                        ),
+                    },
+                )
+            }
+        )
+        new = define_map(
+            store=area(
+                "Store",
+                home=feature(
+                    status="live",
+                    does="landing page",
+                    entry="packages/py/README.md",
+                    expect="the page renders",
+                ),
+                catalog=feature(
+                    status="wip",
+                    entry={"file": "packages/py/README.md", "symbol": "Tier1"},
+                    dependsOn=["store-home"],
+                    expect="filters narrow the grid",
+                    children=nodes(
+                        filter=feature(
+                            status="live",
+                            entry="packages/py/README.md",
+                            expect="salmon keeps only salmon",
+                        )
+                    ),
+                ),
+            )
+        )
+        self.assertEqual(old, new)
+        self.assertEqual(flatten(old), flatten(new))
+        self.assertEqual(
+            stringify_canonical(to_canonical(old)),
+            stringify_canonical(to_canonical(new)),
+        )
+        # Keyword order is declaration order, never alphabetical.
+        self.assertEqual(
+            list(new["store"]["nodes"]["catalog"].keys()),
+            ["status", "entry", "dependsOn", "expect", "children"],
+        )
+        self.assertEqual(list(new.keys()), ["store"])
+        self.assertEqual(list(new["store"]["nodes"].keys()), ["home", "catalog"])
+        self.assertEqual(
+            list(new["store"]["nodes"]["catalog"]["children"].keys()), ["filter"]
+        )
+
+    def test_hyphenated_segments_go_through_kwargs_unpacking(self):
+        mapping = define_map(
+            store=area(
+                "Store",
+                **{
+                    "price-by-weight": feature(
+                        status="live",
+                        entry="packages/py/README.md",
+                        expect="price follows weight",
+                        children=nodes(
+                            **{
+                                "stock-badge": feature(
+                                    status="live",
+                                    entry="packages/py/README.md",
+                                    expect="sold out disables add",
+                                )
+                            }
+                        ),
+                    )
+                },
+            )
+        )
+        self.assertEqual(
+            [r.key for r in flatten(mapping)],
+            ["store-price-by-weight", "store-price-by-weight-stock-badge"],
+        )
+        self.assertEqual(check(mapping, ["live"]), [])
+
+    def test_nodes_helper_preserves_call_order_and_returns_plain_dict(self):
+        bag = nodes(b=feature(status="live"), a=feature(status="wip"))
+        self.assertIsInstance(bag, dict)
+        self.assertEqual(list(bag.keys()), ["b", "a"])
+
+    def test_make_dsl_dict_escape_hatch_keeps_ms1_calls(self):
+        dsl = make_dsl(["live", "wip"])
+        node = dsl.feature({"status": "live", "entry": "x", "expect": "ok"})
+        area_obj = dsl.area("A", {"n": node})
+        mapping = dsl.define_map({"a": area_obj})
+        self.assertEqual(mapping, {"a": {"name": "A", "nodes": {"n": node}}})
+        # The ms1 keyword spellings still bind too.
+        self.assertEqual(dsl.feature(node={"status": "live"}), {"status": "live"})
+        self.assertEqual(
+            dsl.area(name="A", nodes={"n": {"status": "live"}}),
+            {"name": "A", "nodes": {"n": {"status": "live"}}},
+        )
+        self.assertEqual(dsl.define_map(mapping={"a": area_obj}), {"a": area_obj})
 
 
 if __name__ == "__main__":
