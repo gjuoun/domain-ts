@@ -7,7 +7,7 @@ on:
 
 jobs:
   bun:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, qq]
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
@@ -18,7 +18,7 @@ jobs:
       - run: bun test
 
   node:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, qq]
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
