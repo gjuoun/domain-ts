@@ -1095,3 +1095,222 @@ fn collect_statuses_in(b: Builder, ids: Vec[i64], mut out: StrVec) {
         i += 1
     }
 }
+
+// ---------------------------------------------------------------------------
+// Declarative authoring surface (struct literals + named field builders)
+// ---------------------------------------------------------------------------
+//
+// Grace 0.5.7 has no optional/default struct fields, no default parameters and
+// no functional struct update (probes: `P { x: 1 }` -> error[missing_field];
+// `P { x: 1, ..base }` -> error[missing_field]; `fn f(a: i64, b: i64 = 2)` ->
+// arity_mismatch; call labels parse but are positional). The closest record-like
+// form is a node call taking its fields as a declarative list, with the document
+// itself a struct literal.
+
+const FIELD_STR: i64 = 0
+const FIELD_RAW: i64 = 1
+const FIELD_CHILDREN: i64 = 2
+
+/// One node field in declaration order: string, raw JSON, or nested children.
+pub struct Field {
+    pub name: str,
+    pub kind: i64,
+    pub value: str,
+    pub children: Vec[Node],
+}
+
+/// One feature node: segment + fields in declaration order.
+pub struct Node {
+    pub segment: str,
+    pub fields: Vec[Field],
+}
+
+/// One area: key, display name and top-level nodes.
+pub struct Area {
+    pub key: str,
+    pub name: str,
+    pub nodes: Vec[Node],
+}
+
+/// One status display label.
+pub struct Label {
+    pub status: str,
+    pub text: str,
+}
+
+/// A whole canonical map document in declaration order.
+pub struct MapDoc {
+    pub statuses: StrVec,
+    pub labels: Vec[Label],
+    pub areas: Vec[Area],
+}
+
+pub fn field(take name: str, take value: str) -> Field {
+    Field { name: name, kind: FIELD_STR, value: value, children: [] }
+}
+
+pub fn field_raw(take name: str, take raw_json: str) -> Field {
+    Field { name: name, kind: FIELD_RAW, value: raw_json, children: [] }
+}
+
+pub fn status(take value: str) -> Field { field("status", value) }
+pub fn does(take value: str) -> Field { field("does", value) }
+pub fn expect(take value: str) -> Field { field("expect", value) }
+pub fn entry(take file: str) -> Field { field("entry", file) }
+
+pub fn entry_symbol(take file: str, take symbol: str) -> Field {
+    field_raw("entry", raw_entry_symbol(file, symbol))
+}
+
+pub fn depends_on(take keys: StrVec) -> Field {
+    field_raw("dependsOn", raw_string_array(keys))
+}
+
+pub fn string_array(take name: str, take items: StrVec) -> Field {
+    field_raw(name, raw_string_array(items))
+}
+
+pub fn fields(take items: StrVec) -> Field {
+    string_array("fields", items)
+}
+
+pub fn children(take nodes: Vec[Node]) -> Field {
+    Field { name: "children", kind: FIELD_CHILDREN, value: "", children: nodes }
+}
+
+pub fn node(take segment: str, take field_list: Vec[Field]) -> Node {
+    Node { segment: segment, fields: field_list }
+}
+
+pub fn area(take key: str, take name: str, take nodes: Vec[Node]) -> Area {
+    Area { key: key, name: name, nodes: nodes }
+}
+
+pub fn label(take status_value: str, take text: str) -> Label {
+    Label { status: status_value, text: text }
+}
+
+fn emit_node_fields(mut jb: JsonBuilder, field_list: Vec[Field]) {
+    var fi: i64 = 0
+    while fi < field_list.len() {
+        let f = field_list[fi]
+        if f.kind == FIELD_CHILDREN {
+            if f.children.len() > 0 {
+                jb.key("children")
+                jb.begin_obj()
+                emit_nodes_into(mut jb, f.children)
+                jb.end_obj()
+            }
+        } else if f.kind == FIELD_RAW {
+            jb.kv_raw(f.name, f.value)
+        } else {
+            jb.kv_str(f.name, f.value)
+        }
+        fi += 1
+    }
+}
+
+fn emit_nodes_into(mut jb: JsonBuilder, nodes: Vec[Node]) {
+    var i: i64 = 0
+    while i < nodes.len() {
+        let n = nodes[i]
+        jb.key(n.segment)
+        jb.begin_obj()
+        emit_node_fields(mut jb, n.fields)
+        jb.end_obj()
+        i += 1
+    }
+}
+
+fn collect_doc_statuses(areas: Vec[Area], mut out: StrVec) {
+    var ai: i64 = 0
+    while ai < areas.len() {
+        collect_node_statuses(areas[ai].nodes, mut out)
+        ai += 1
+    }
+}
+
+fn collect_node_statuses(nodes: Vec[Node], mut out: StrVec) {
+    var i: i64 = 0
+    while i < nodes.len() {
+        collect_field_statuses(nodes[i].fields, mut out)
+        i += 1
+    }
+}
+
+fn collect_field_statuses(field_list: Vec[Field], mut out: StrVec) {
+    var fi: i64 = 0
+    while fi < field_list.len() {
+        let f = field_list[fi]
+        if f.kind == FIELD_STR && str.eq(f.name, "status") {
+            push_unique(mut out, f.value)
+        } else if f.kind == FIELD_CHILDREN {
+            collect_node_statuses(f.children, mut out)
+        }
+        fi += 1
+    }
+}
+
+impl MapDoc {
+    /// Builds the compact canonical JSON document (version, map, statuses, labels).
+    pub fn document_root(self) -> str {
+        var jb = JsonBuilder.new()
+        jb.begin_obj()
+        jb.kv_i64("version", 1)
+        jb.key("map")
+        jb.begin_obj()
+        var ai: i64 = 0
+        while ai < self.areas.len() {
+            let a = self.areas[ai]
+            jb.key(a.key)
+            jb.begin_obj()
+            jb.kv_str("name", a.name)
+            jb.key("nodes")
+            jb.begin_obj()
+            emit_nodes_into(mut jb, a.nodes)
+            jb.end_obj()
+            jb.end_obj()
+            ai += 1
+        }
+        jb.end_obj()
+        jb.key("statuses")
+        jb.begin_arr()
+        if self.statuses.len() > 0 {
+            var si: i64 = 0
+            while si < self.statuses.len() {
+                jb.push_str(self.statuses.get(si))
+                si += 1
+            }
+        } else {
+            var derived = StrVec.new()
+            collect_doc_statuses(self.areas, mut derived)
+            var di: i64 = 0
+            while di < derived.len() {
+                jb.push_str(derived.get(di))
+                di += 1
+            }
+        }
+        jb.end_arr()
+        if self.labels.len() > 0 {
+            jb.key("labels")
+            jb.begin_obj()
+            var li: i64 = 0
+            while li < self.labels.len() {
+                jb.kv_str(self.labels[li].status, self.labels[li].text)
+                li += 1
+            }
+            jb.end_obj()
+        }
+        jb.end_obj()
+        jb.finish()
+    }
+
+    /// Canonical JSON: declaration order preserved, two-space indent, trailing newline.
+    pub fn canonical_json(self) -> str {
+        let compact = self.document_root()
+        let parsed = JsonDoc.parse(compact)
+        let pretty: str = parsed.to_pretty(2)
+        pretty + "\n"
+    }
+}
+
