@@ -7,8 +7,7 @@
 //!     drift --map packages/rust/examples/sample.json --repo packages/rust/examples/sample.repo
 //!
 //! exits 0.
-use domain_ts_rust::{make_dsl, stringify_canonical, to_canonical};
-use serde_json::json;
+use domain_ts_rust::{feature_map, stringify_canonical, to_canonical};
 use std::env;
 use std::fs;
 use std::path::PathBuf;
@@ -17,87 +16,72 @@ use std::process;
 const STATUSES: [&str; 2] = ["live", "wip"];
 
 fn sample_map() -> domain_ts_rust::FeatureMap {
-    let dsl = make_dsl(&STATUSES);
-    let area = |name: &str, nodes: serde_json::Value| dsl.area(name, nodes);
-    let feature = |fields: serde_json::Value| dsl.feature(fields);
-    dsl.define_map(vec![
-        (
-            "storefront",
-            area(
-                "Storefront",
-                json!({
-                    "home": feature(json!({
-                        "status": "live",
-                        "does": "landing page: today's catch, opening hours, delivery radius",
-                        "entry": "src/home.ts",
-                        "expect": "today's catch lists the fish the shop actually has in stock"
-                    })),
-                    "catalog": feature(json!({
-                        "status": "live",
-                        "does": "browse every fish the shop sells, filterable and sortable",
-                        "entry": {"file": "src/catalog.ts", "symbol": "Catalog"},
-                        "checks": [
-                            {
-                                "file": "src/filter.ts",
-                                "assertion": "an empty filter result shows the empty state"
-                            }
+    feature_map! {
+        storefront: "Storefront" {
+            home: {
+                status: "live",
+                does: "landing page: today's catch, opening hours, delivery radius",
+                entry: "src/home.ts",
+                expect: "today's catch lists the fish the shop actually has in stock"
+            },
+            catalog: {
+                status: "live",
+                does: "browse every fish the shop sells, filterable and sortable",
+                entry: {
+                    file: "src/catalog.ts",
+                    symbol: "Catalog"
+                },
+                checks: [
+                    {
+                        file: "src/filter.ts",
+                        assertion: "an empty filter result shows the empty state"
+                    }
+                ],
+                expect: "an empty filter result shows the empty state, not a blank page",
+                children: {
+                    filter: {
+                        status: "live",
+                        does: "narrows the catalog by species and availability",
+                        entry: "src/filter.ts",
+                        dependsOn: ["storefront-catalog"],
+                        expect: "choosing salmon shows only salmon"
+                    },
+                    sort: {
+                        status: "wip",
+                        does: "orders the grid by price per kg or arrival date",
+                        entry: "src/sort.ts",
+                        dependsOn: ["storefront-catalog-filter"],
+                        gaps: [
+                            "tie-break rule for equal prices is not decided yet"
                         ],
-                        "expect": "an empty filter result shows the empty state, not a blank page",
-                        "children": {
-                            "filter": feature(json!({
-                                "status": "live",
-                                "does": "narrows the catalog by species and availability",
-                                "entry": "src/filter.ts",
-                                "dependsOn": ["storefront-catalog"],
-                                "expect": "choosing salmon shows only salmon"
-                            })),
-                            "sort": feature(json!({
-                                "status": "wip",
-                                "does": "orders the grid by price per kg or arrival date",
-                                "entry": "src/sort.ts",
-                                "dependsOn": ["storefront-catalog-filter"],
-                                "gaps": [
-                                    "tie-break rule for equal prices is not decided yet"
-                                ],
-                                "expect": "switching sort reorders the first row"
-                            }))
-                        }
-                    }))
-                }),
-            ),
-        ),
-        (
-            "checkout",
-            area(
-                "Checkout",
-                json!({
-                    "cart": feature(json!({
-                        "status": "live",
-                        "api": {"method": "POST", "path": "/api/cart"},
-                        "does": "adds a fish to the cart and recalculates the total",
-                        "entry": "src/cart.ts",
-                        "dependsOn": ["storefront-catalog"],
-                        "expect": "adding 1.5 kg updates the total to 1.5x the per-kg price"
-                    }))
-                }),
-            ),
-        ),
-        (
-            "data",
-            area(
-                "Data",
-                json!({
-                    "schema": feature(json!({
-                        "status": "live",
-                        "does": "the tables behind the shop",
-                        "entry": "src/schema.sql",
-                        "fields": ["fish", "stock"],
-                        "expect": "orders keep the price at the time of sale"
-                    }))
-                }),
-            ),
-        ),
-    ])
+                        expect: "switching sort reorders the first row"
+                    }
+                }
+            }
+        },
+        checkout: "Checkout" {
+            cart: {
+                status: "live",
+                api: {
+                    method: "POST",
+                    path: "/api/cart"
+                },
+                does: "adds a fish to the cart and recalculates the total",
+                entry: "src/cart.ts",
+                dependsOn: ["storefront-catalog"],
+                expect: "adding 1.5 kg updates the total to 1.5x the per-kg price"
+            }
+        },
+        data: "Data" {
+            schema: {
+                status: "live",
+                does: "the tables behind the shop",
+                entry: "src/schema.sql",
+                fields: ["fish", "stock"],
+                expect: "orders keep the price at the time of sale"
+            }
+        }
+    }
 }
 
 fn canonical_text() -> String {

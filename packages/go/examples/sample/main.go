@@ -1,5 +1,6 @@
-// Command sample is the native Go builder example: it builds a map tree in Go
-// and emits the canonical JSON document on stdout (or to -out).
+// Command sample is the native Go authoring example: it writes the feature map
+// as a nested Go literal and emits the canonical JSON document on stdout (or
+// to -out).
 package main
 
 import (
@@ -11,49 +12,76 @@ import (
 )
 
 func build() (*domaints.Document, error) {
-	b := domaints.NewBuilder()
-	b.Statuses("live", "wip", "stub")
-	b.Label("live", "可用").Label("wip", "进行中").Label("stub", "占位")
-
-	b.Area("storefront", "Storefront").
-		Node("home", domaints.NewNode().
-			Status("live").
-			Does("landing page").
-			Entry("src/home.ts").
-			Expect("the landing page renders")).
-		Node("catalog", domaints.NewNode().
-			Status("live").
-			Does("browse every fish").
-			EntrySymbol("src/catalog.ts", "Catalog").
-			DependsOn("storefront-home").
-			Expect("an empty filter result shows the empty state").
-			Child("filter", domaints.NewNode().
-				Status("live").
-				Does("narrows the catalog").
-				Entry("src/filter.ts").
-				DependsOn("storefront-catalog").
-				Expect("choosing salmon keeps only salmon")).
-			Child("sort", domaints.NewNode().
-				Status("wip").
-				Does("orders the grid").
-				Entry("src/sort.ts").
-				DependsOn("storefront-catalog-filter").
-				Expect("switching sort reorders the grid"))).
-		Node("promo", domaints.NewNode().
-			Status("stub").
-			Does("seasonal banner").
-			Entry("src/promo.ts").
-			Expect("the banner hides when there is no promotion"))
-
-	b.Area("data", "Data").
-		Node("schema", domaints.NewNode().
-			Status("live").
-			Does("the tables behind the shop").
-			Entry("src/schema.sql").
-			Field("fields", []string{"fish", "stock"}).
-			Expect("orders keep the price at the time of sale"))
-
-	return b.Document()
+	return domaints.Map{
+		Statuses: []string{"live", "wip", "stub"},
+		Labels: []domaints.Label{
+			{Status: "live", Text: "可用"},
+			{Status: "wip", Text: "进行中"},
+			{Status: "stub", Text: "占位"},
+		},
+		Areas: []domaints.Area{
+			{
+				Key:  "storefront",
+				Name: "Storefront",
+				Nodes: []domaints.Node{
+					{
+						Key:    "home",
+						Status: "live",
+						Does:   "landing page",
+						Entry:  domaints.File("src/home.ts"),
+						Expect: "the landing page renders",
+					},
+					{
+						Key:       "catalog",
+						Status:    "live",
+						Does:      "browse every fish",
+						Entry:     domaints.Symbol("src/catalog.ts", "Catalog"),
+						DependsOn: []string{"storefront-home"},
+						Expect:    "an empty filter result shows the empty state",
+						Children: []domaints.Node{
+							{
+								Key:       "filter",
+								Status:    "live",
+								Does:      "narrows the catalog",
+								Entry:     domaints.File("src/filter.ts"),
+								DependsOn: []string{"storefront-catalog"},
+								Expect:    "choosing salmon keeps only salmon",
+							},
+							{
+								Key:       "sort",
+								Status:    "wip",
+								Does:      "orders the grid",
+								Entry:     domaints.File("src/sort.ts"),
+								DependsOn: []string{"storefront-catalog-filter"},
+								Expect:    "switching sort reorders the grid",
+							},
+						},
+					},
+					{
+						Key:    "promo",
+						Status: "stub",
+						Does:   "seasonal banner",
+						Entry:  domaints.File("src/promo.ts"),
+						Expect: "the banner hides when there is no promotion",
+					},
+				},
+			},
+			{
+				Key:  "data",
+				Name: "Data",
+				Nodes: []domaints.Node{
+					{
+						Key:    "schema",
+						Status: "live",
+						Does:   "the tables behind the shop",
+						Entry:  domaints.File("src/schema.sql"),
+						Fields: []string{"fish", "stock"},
+						Expect: "orders keep the price at the time of sale",
+					},
+				},
+			},
+		},
+	}.Document()
 }
 
 func main() {

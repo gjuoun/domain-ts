@@ -86,6 +86,145 @@ Three gates: `check` (status, `entry`, `expect`, dangling `dependsOn`), `drift` 
 
 [`packages/ts/examples/fish-shop.ts`](packages/ts/examples/fish-shop.ts) — a full-stack map: storefront, checkout, account, staff admin, and the API and tables behind them, in one tree. Copy it and rename the fields to your domain; the generic core is what you keep.
 
+## Authoring surface
+
+Each package's authoring surface for the same fish-shop slice — `storefront.catalog` with its `filter` child — in all five languages. Every snippet below is copied from that package's landed example, not invented. The TypeScript record literal is the shape to beat; where a language cannot match it, the note says so.
+
+**TypeScript** — [`packages/ts/examples/fish-shop.ts`](packages/ts/examples/fish-shop.ts) (reference): one record literal per node, optional keys omitted, `children` inline.
+
+```ts
+storefront: area("Storefront", {
+  catalog: feature({
+    status: "live",
+    does: "browse every fish the shop sells, filterable and sortable",
+    entry: "src/pages/catalog.tsx",
+    expect: "an empty filter result shows the empty state, not a blank page",
+    children: {
+      filter: feature({
+        status: "live",
+        does: "narrows the catalog by species and by availability",
+        entry: "src/components/CatalogFilters.tsx",
+        expect: "choosing salmon drops the URL into the filter and the grid to salmon only",
+      }),
+    },
+  }),
+}),
+```
+
+**Python** — [`packages/py/examples/sample.py`](packages/py/examples/sample.py): keyword-argument calls nest the same way (`area(..., catalog=feature(..., children=nodes(...)))`); pointers and checks are dict/list literals and `children` is the `nodes(...)` helper rather than an inline `{ ... }`. Same tree, no static type gate (`tsc` is TS-only).
+
+```python
+storefront=area(
+    "Storefront",
+    catalog=feature(
+        status="live",
+        does="browse every fish the shop sells, filterable and sortable",
+        entry={"file": "src/catalog.ts", "symbol": "Catalog"},
+        checks=[
+            {
+                "file": "src/filter.ts",
+                "assertion": "an empty filter result shows the empty state",
+            }
+        ],
+        expect="an empty filter result shows the empty state, not a blank page",
+        children=nodes(
+            filter=feature(
+                status="live",
+                does="narrows the catalog by species and availability",
+                entry="src/filter.ts",
+                dependsOn=["storefront-catalog"],
+                expect="choosing salmon shows only salmon",
+            ),
+        ),
+    ),
+),
+```
+
+**Go** — [`packages/go/examples/sample/main.go`](packages/go/examples/sample/main.go): a nested struct literal with the same tree; every non-empty field is spelled out as a Go struct field, empty fields are omitted as zero values (the sample literal omits e.g. `Fields`/`Extra` on catalog/filter), `Key:` replaces the map key, and `entry` uses the `domaints.File` / `domaints.Symbol` constructors. Repo fields go in `Extra`.
+
+```go
+{
+	Key:  "storefront",
+	Name: "Storefront",
+	Nodes: []domaints.Node{
+		{
+			Key:       "catalog",
+			Status:    "live",
+			Does:      "browse every fish",
+			Entry:     domaints.Symbol("src/catalog.ts", "Catalog"),
+			DependsOn: []string{"storefront-home"},
+			Expect:    "an empty filter result shows the empty state",
+			Children: []domaints.Node{
+				{
+					Key:       "filter",
+					Status:    "live",
+					Does:      "narrows the catalog",
+					Entry:     domaints.File("src/filter.ts"),
+					DependsOn: []string{"storefront-catalog"},
+					Expect:    "choosing salmon keeps only salmon",
+				},
+			},
+		},
+	},
+},
+```
+
+**Rust** — [`packages/rust/examples/sample.rs`](packages/rust/examples/sample.rs): the `feature_map!` macro is the closest match to the TS literal — `children: { ... }` inline, `entry: { file, symbol }` map literal; commas are required between entries, a trailing comma is optional.
+
+```rust
+storefront: "Storefront" {
+    catalog: {
+        status: "live",
+        does: "browse every fish the shop sells, filterable and sortable",
+        entry: {
+            file: "src/catalog.ts",
+            symbol: "Catalog"
+        },
+        checks: [
+            {
+                file: "src/filter.ts",
+                assertion: "an empty filter result shows the empty state"
+            }
+        ],
+        expect: "an empty filter result shows the empty state, not a blank page",
+        children: {
+            filter: {
+                status: "live",
+                does: "narrows the catalog by species and availability",
+                entry: "src/filter.ts",
+                dependsOn: ["storefront-catalog"],
+                expect: "choosing salmon shows only salmon"
+            }
+        }
+    }
+}
+```
+
+**Grace** — [`packages/grace/examples/sample.grace`](packages/grace/examples/sample.grace): a `MapDoc` literal of `area(...)` / `node(segment, [fields...])` calls. Grace cannot express the TS record literal — no optional-key struct literal, no default arguments, no struct spread (probed on grace 0.5.7; see the floor note in [`packages/grace/README.md`](packages/grace/README.md)). The chosen form keeps nesting visible and preserves declaration order, with each field a named builder call (`status("live")`, `children([...])`) instead of `key: value`. Parity with the TS shape is not claimed — that is the Grace floor.
+
+```grace
+area("storefront", "Storefront", [
+    node("catalog", [
+        status("live"),
+        does("browse every fish"),
+        entry_symbol("src/catalog.ts", "Catalog"),
+        depends_on(["storefront-home"]),
+        expect("an empty filter result shows the empty state"),
+        children([
+            node("filter", [
+                status("live"),
+                does("narrows the catalog"),
+                entry("src/filter.ts"),
+                depends_on(["storefront-catalog"]),
+                expect("choosing salmon keeps only salmon"),
+            ]),
+        ]),
+    ]),
+]),
+```
+
+Grace is also optional in conformance: `conformance/run-grace.sh` is wired into `run-all.sh` but skipped unless `GRACE` points at a built compiler, and its Tier 2 views are smoke-tested without a golden diff (see [Language packages](#language-packages)).
+
 ## Language packages
 
 The canonical JSON contract ([`spec/README.md`](spec/README.md)) is implemented natively outside TypeScript — no TS runtime needed. `bash conformance/run-all.sh` is the baseline: it discovers `conformance/run-*.sh`, runs **ts, py, go, rust as required** (a missing runner or any failing step exits non-zero immediately) and treats **grace as optional** — it prints a `SKIP` line and exits 0 when `GRACE` is unset or no grace compiler is found, and never reports a pass for it. Each `run-<lang>.sh` runs its language's native tests and fmt/lint (`bun test` + `bunx tsc --noEmit` in `run-ts.sh`, `python3 -m unittest` in `run-py.sh`, `gofmt -l` / `go vet` / `go test` in `run-go.sh`, `cargo test` in `run-rust.sh`); `run-all.sh` only adds `cargo clippy -- -D warnings`, which the runners do not cover.

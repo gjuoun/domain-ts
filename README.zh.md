@@ -86,6 +86,145 @@ npx domain-ts check  --map map.json                        # canonical JSON 输�
 
 [`packages/ts/examples/fish-shop.ts`](packages/ts/examples/fish-shop.ts) —— 一份全栈 map：storefront、checkout、account、staff admin，以及它们背后的 API 和表，全在一棵树里。抄过去把字段名换成你领域的词；留下的是 generic core。
 
+## 编写界面（authoring surface）
+
+同一段 fish-shop 切片 —— `storefront.catalog` 及其 `filter` 子节点 —— 在五种语言里的写法。下面每一段都抄自该包已落地的示例，不是编造的。TypeScript 的记录字面量是要对齐的形状；某种语言对不上的地方，说明照实写。
+
+**TypeScript** —— [`packages/ts/examples/fish-shop.ts`](packages/ts/examples/fish-shop.ts)（参考实现）：每个节点一个记录字面量，可选 key 省略，`children` 内联。
+
+```ts
+storefront: area("Storefront", {
+  catalog: feature({
+    status: "live",
+    does: "browse every fish the shop sells, filterable and sortable",
+    entry: "src/pages/catalog.tsx",
+    expect: "an empty filter result shows the empty state, not a blank page",
+    children: {
+      filter: feature({
+        status: "live",
+        does: "narrows the catalog by species and by availability",
+        entry: "src/components/CatalogFilters.tsx",
+        expect: "choosing salmon drops the URL into the filter and the grid to salmon only",
+      }),
+    },
+  }),
+}),
+```
+
+**Python** —— [`packages/py/examples/sample.py`](packages/py/examples/sample.py)：关键字参数调用按同样方式嵌套（`area(..., catalog=feature(..., children=nodes(...)))`）；指针和 checks 是 dict/list 字面量，`children` 用 `nodes(...)` 辅助函数而不是内联 `{ ... }`。同一棵树，但没有静态类型闸（`tsc` 只有 TS 有）。
+
+```python
+storefront=area(
+    "Storefront",
+    catalog=feature(
+        status="live",
+        does="browse every fish the shop sells, filterable and sortable",
+        entry={"file": "src/catalog.ts", "symbol": "Catalog"},
+        checks=[
+            {
+                "file": "src/filter.ts",
+                "assertion": "an empty filter result shows the empty state",
+            }
+        ],
+        expect="an empty filter result shows the empty state, not a blank page",
+        children=nodes(
+            filter=feature(
+                status="live",
+                does="narrows the catalog by species and availability",
+                entry="src/filter.ts",
+                dependsOn=["storefront-catalog"],
+                expect="choosing salmon shows only salmon",
+            ),
+        ),
+    ),
+),
+```
+
+**Go** —— [`packages/go/examples/sample/main.go`](packages/go/examples/sample/main.go)：同样一棵树的嵌套 struct 字面量；每个非空字段都以 Go struct 字段写出，空字段作为零值省略（示例字面量在 catalog/filter 上省略了 `Fields`/`Extra` 等），`Key:` 代替 map key，`entry` 用 `domaints.File` / `domaints.Symbol` 构造器，repo 字段放进 `Extra`。
+
+```go
+{
+	Key:  "storefront",
+	Name: "Storefront",
+	Nodes: []domaints.Node{
+		{
+			Key:       "catalog",
+			Status:    "live",
+			Does:      "browse every fish",
+			Entry:     domaints.Symbol("src/catalog.ts", "Catalog"),
+			DependsOn: []string{"storefront-home"},
+			Expect:    "an empty filter result shows the empty state",
+			Children: []domaints.Node{
+				{
+					Key:       "filter",
+					Status:    "live",
+					Does:      "narrows the catalog",
+					Entry:     domaints.File("src/filter.ts"),
+					DependsOn: []string{"storefront-catalog"},
+					Expect:    "choosing salmon keeps only salmon",
+				},
+			},
+		},
+	},
+},
+```
+
+**Rust** —— [`packages/rust/examples/sample.rs`](packages/rust/examples/sample.rs)：`feature_map!` 宏最接近 TS 字面量 —— `children: { ... }` 内联，`entry: { file, symbol }` 映射字面量；条目之间必须写逗号，末尾逗号可省。
+
+```rust
+storefront: "Storefront" {
+    catalog: {
+        status: "live",
+        does: "browse every fish the shop sells, filterable and sortable",
+        entry: {
+            file: "src/catalog.ts",
+            symbol: "Catalog"
+        },
+        checks: [
+            {
+                file: "src/filter.ts",
+                assertion: "an empty filter result shows the empty state"
+            }
+        ],
+        expect: "an empty filter result shows the empty state, not a blank page",
+        children: {
+            filter: {
+                status: "live",
+                does: "narrows the catalog by species and availability",
+                entry: "src/filter.ts",
+                dependsOn: ["storefront-catalog"],
+                expect: "choosing salmon shows only salmon"
+            }
+        }
+    }
+}
+```
+
+**Grace** —— [`packages/grace/examples/sample.grace`](packages/grace/examples/sample.grace)：`MapDoc` 字面量里放 `area(...)` / `node(segment, [fields...])` 调用。Grace 表达不了 TS 记录字面量 —— 没有可省略可选字段的 struct 字面量、没有默认参数、没有 struct spread（在 grace 0.5.7 上实测过；见 [`packages/grace/README.md`](packages/grace/README.md) 里的 floor 说明）。选定的写法保持嵌套可见、保留声明顺序，但每个字段是具名 builder 调用（`status("live")`、`children([...])`）而不是 `key: value`。不声称与 TS 形状对齐 —— 这就是 Grace 的 floor。
+
+```grace
+area("storefront", "Storefront", [
+    node("catalog", [
+        status("live"),
+        does("browse every fish"),
+        entry_symbol("src/catalog.ts", "Catalog"),
+        depends_on(["storefront-home"]),
+        expect("an empty filter result shows the empty state"),
+        children([
+            node("filter", [
+                status("live"),
+                does("narrows the catalog"),
+                entry("src/filter.ts"),
+                depends_on(["storefront-catalog"]),
+                expect("choosing salmon keeps only salmon"),
+            ]),
+        ]),
+    ]),
+]),
+```
+
+Grace 在 conformance 里同样是可选语言：`conformance/run-grace.sh` 已接入 `run-all.sh`，但只有 `GRACE` 指向已构建的编译器时才跑，且它的 Tier 2 视图只做冒烟测试、没有 golden diff（见[各语言包](#各语言包)）。
+
 ## 各语言包
 
 canonical JSON 契约（[`spec/README.md`](spec/README.md)）在 TypeScript 之外也有原生实现 —— 不需要 TS 运行时。`bash conformance/run-all.sh` 是基线：它发现 `conformance/run-*.sh`，把 **ts、py、go、rust 当作必需语言**（缺 runner 或任何一步失败立即非零退出），把 **grace 当作可选语言** —— `GRACE` 未设置或找不到 grace 编译器时打印 `SKIP` 行并以 0 退出，绝不会给它报通过。每个 `run-<lang>.sh` 自己跑该语言的原生测试和 fmt/lint（`run-ts.sh` 跑 `bun test` + `bunx tsc --noEmit`，`run-py.sh` 跑 `python3 -m unittest`，`run-go.sh` 跑 `gofmt -l` / `go vet` / `go test`，`run-rust.sh` 跑 `cargo test`）；`run-all.sh` 只额外补 `cargo clippy -- -D warnings`。

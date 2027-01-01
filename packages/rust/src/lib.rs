@@ -6,6 +6,10 @@
 pub mod canonical;
 pub mod dsl;
 pub mod gates;
+mod macros;
+
+#[doc(hidden)]
+pub use serde_json;
 
 pub use canonical::{
     from_canonical, parse_canonical, stringify_canonical, to_canonical, Labels, LoadedCanonical,
