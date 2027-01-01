@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "domain-ts-py"
+version = "0.4.1"
+description = "Canonical feature-map builder and CLI (Python port of @gjuoun/domain-ts)"
+requires-python = ">=3.9"
+dependencies = []
+
+[project.scripts]
+domain-ts-py = "domain_ts.cli:main"
+
+[tool.setuptools]
+packages = ["domain_ts"]
