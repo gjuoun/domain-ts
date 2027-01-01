@@ -1,0 +1,35 @@
+# feature map (generated — do not edit)
+
+## storefront — Storefront
+
+- `storefront-home` [可用]
+  - does: landing page
+  - entry: src/home.ts
+  - expect: the landing page renders
+- `storefront-catalog` [可用]
+  - does: browse every fish
+  - entry: src/catalog.ts#Catalog
+  - dependsOn: storefront-home
+  - expect: an empty filter result shows the empty state
+  - `storefront-catalog-filter` [可用]
+    - does: narrows the catalog
+    - entry: src/filter.ts
+    - dependsOn: storefront-catalog
+    - expect: choosing salmon keeps only salmon
+  - `storefront-catalog-sort` [进行中]
+    - does: orders the grid
+    - entry: src/sort.ts
+    - dependsOn: storefront-catalog-filter
+    - expect: switching sort reorders the grid
+- `storefront-promo` [占位]
+  - does: seasonal banner
+  - entry: src/promo.ts
+  - expect: the banner hides when there is no promotion
+
+## data — Data
+
+- `data-schema` [可用]
+  - does: the tables behind the shop
+  - entry: src/schema.sql
+  - fields: fish · stock
+  - expect: orders keep the price at the time of sale
