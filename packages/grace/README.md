@@ -43,69 +43,123 @@ and `--version` are supported.
 
 ## Declarative authoring surface
 
-`examples/sample.grace` builds the map as a `MapDoc` struct literal whose
-areas contain one `node(segment, [fields...])` call per feature, with
-children nested inline (the form closest to the TypeScript `fish-shop.ts`
-`feature({ ... children: { ... } })` example):
+`examples/sample.grace` builds the map as a `MapDoc` struct literal whose areas
+contain one `feature(segment, Shape { ... })` call per node (C6): the node's
+fields are a shape struct literal reflected at comptime by `feature[T]`, with
+`children` nested inline. Excerpt from `examples/sample.grace` — `use` through
+`build()` verbatim (`main()` omitted):
 
 ```grace
-use lib.{MapDoc, area, node, label, status, does, entry, depends_on, expect, children}
+use std.io
+use lib.{MapDoc, EntrySymbol, ShapeBase, ShapeWithDependsOn, ShapeWithFields, ShapeWithEntrySymbolDependsOnChildren, area, feature, label}
 
 fn build() -> MapDoc {
     MapDoc {
-        statuses: ["live", "wip"],
-        labels: [label("live", "可用")],
+        statuses: ["live", "wip", "stub"],
+        labels: [
+            label("live", "可用"),
+            label("wip", "进行中"),
+            label("stub", "占位"),
+        ],
         areas: [
             area("storefront", "Storefront", [
-                node("catalog", [
-                    status("live"),
-                    does("browse every fish"),
-                    entry("src/catalog.ts"),
-                    depends_on(["storefront-home"]),
-                    expect("an empty filter result shows the empty state"),
-                    children([
-                        node("filter", [
-                            status("live"),
-                            does("narrows the catalog"),
-                            entry("src/filter.ts"),
-                            expect("choosing salmon keeps only salmon"),
-                        ]),
-                    ]),
-                ]),
+                feature("home", ShapeBase {
+                    status: "live",
+                    does: "landing page",
+                    entry: "src/home.ts",
+                    expect: "the landing page renders",
+                }),
+                feature("catalog", ShapeWithEntrySymbolDependsOnChildren {
+                    status: "live",
+                    does: "browse every fish",
+                    entrySymbol: EntrySymbol {
+                        file: "src/catalog.ts",
+                        symbol: "Catalog",
+                    },
+                    dependsOn: ["storefront-home"],
+                    expect: "an empty filter result shows the empty state",
+                    children: [
+                        feature("filter", ShapeWithDependsOn {
+                            status: "live",
+                            does: "narrows the catalog",
+                            entry: "src/filter.ts",
+                            dependsOn: ["storefront-catalog"],
+                            expect: "choosing salmon keeps only salmon",
+                        }),
+                        feature("sort", ShapeWithDependsOn {
+                            status: "wip",
+                            does: "orders the grid",
+                            entry: "src/sort.ts",
+                            dependsOn: ["storefront-catalog-filter"],
+                            expect: "switching sort reorders the grid",
+                        }),
+                    ],
+                }),
+                feature("promo", ShapeBase {
+                    status: "stub",
+                    does: "seasonal banner",
+                    entry: "src/promo.ts",
+                    expect: "the banner hides when there is no promotion",
+                }),
+            ]),
+            area("data", "Data", [
+                feature("schema", ShapeWithFields {
+                    status: "live",
+                    does: "the tables behind the shop",
+                    entry: "src/schema.sql",
+                    fields: ["fish", "stock"],
+                    expect: "orders keep the price at the time of sale",
+                }),
             ]),
         ],
     }
 }
 ```
 
-Named field builders: `status`, `does`, `expect`, `entry`, `entry_symbol`,
-`depends_on`, `fields`, `string_array(name, items)`, `field(name, value)`,
-`field_raw(name, json)`, `children([nodes...])`. Node fields are emitted in
-the order they are listed; `MapDoc` emits `version`, `map`, `statuses`
+Shapes and helpers exported by `lib`: `EntrySymbol`, `ShapeBase`,
+`ShapeWithDependsOn`, `ShapeWithFields`,
+`ShapeWithEntrySymbolDependsOnChildren`, `ShapeWithApi`,
+`ShapeWithChildren`, `ShapeWithApiChildren`, `ShapeWithGaps`, and `area`,
+`feature`, `label`. Fields are emitted in the order `Type.fields(T)` reflects
+from the struct declaration; `MapDoc` emits `version`, `map`, `statuses`
 (derived from node statuses in flatten order when empty) and `labels`.
 
-### Grace floor note (forms probed on grace 0.5.7)
+The old call-list helpers — `node(segment, [fields...])` with `status(...)`,
+`does(...)`, `expect(...)`, `entry(...)`, `entry_symbol(...)`,
+`depends_on([...])`, `fields([...])`, `children([...])`, `field(name, value)`,
+`field_raw(name, json)`, `string_array(name, items)` — remain in `lib` as
+legacy: existing maps keep compiling, but new maps use
+`feature(segment, Shape { ... })`.
+
+### Grace floor note (probes in `probes/must_fail/`, grace 0.5.7)
 
 The task bar is `fish-shop.ts`: one record/struct literal per node with
-optional keys omitted and nested `children` inline. Grace cannot express that
-exact form; the forms probed with the compiler were:
+optional keys omitted and nested `children` inline. Grace 0.5.7 struct literals
+require every declared field, call labels are positional, and there are no
+defaults or spread. The must-fail probes and their diagnostics:
 
-| Form | Probe | Result |
+| Form | Probe (`probes/must_fail/`) | Result |
 |---|---|---|
-| Struct literal with omitted optional fields | `P { x: 1, y: 2 }` on 3-field `P` | `error[missing_field]` — every field is required |
-| Struct literal default field value | `struct P { x: i64, y: i64 = 2 }` | `error[missing_field]` — defaults are not supported |
-| Functional struct update / spread | `P { x: 5, ..base }` | `..base` parses but still `error[missing_field]` |
-| Named call arguments | `f(b: 2, a: 1)` / `f(zzz: 1, qqq: 2)` | labels parse but are positional; arbitrary labels are ignored |
-| Default parameter values | `fn f(a: i64, b: i64 = 2)` | `error[arity_mismatch]` at `f(1)` |
-| Nested calls / declarative field list | `node("catalog", [status("live"), children([...])])` | works (chosen form) |
+| Struct literal omitting a field | `missing_field.grace` — `P { x: 1 }` on 2-field `P` | `error[missing_field]` — every declared field is required |
+| Default written on a struct field | `struct_field_default.grace` — `struct P { x: i64, y: i64 = 2 }` | `error[missing_field]` — the default is not applied |
+| Functional struct update / spread | `spread_missing_field.grace` — `P { x: 5, ..base }` | `..base` parses but still `error[missing_field]` |
+| `@derive(Default)` + spread | `derive_default_spread.grace` — `P { x: 5, ..P.default() }` | `error[missing_field]` |
+| Default function parameter | `default_fn_param.grace` — `fn f(a: i64, b: i64 = 2)` called `f(1)` | `error[arity_mismatch]` |
+| Call label as named argument | `named_arg_arity.grace` — `f(b: 2)` on 2-arg `f` | labels are positional; `error[arity_mismatch]` |
+| Chosen form: `feature(segment, Shape { ... })` | `examples/sample.grace` | works — comptime field reflection |
 
-So Grace has no optional-key record literal, no default arguments and no
-struct spread. The chosen form keeps every node in a single `node(...)` call
-with nested `children([...])` visible, omits optional fields by not listing
-them, and preserves declaration order — but each field is a named builder call
-inside the list rather than a `key: value` literal. That is the floor: nesting
-is visible and there is no imperative state-machine chain, yet parity with the
-TS record literal is not claimed.
+Therefore `feature[T]` (C6) uses one shape struct per key combination: `lib`
+ships the common `Shape*` shapes listed above, a node with a new key combination
+needs a new shape struct, and new repo vocabulary that is not a string, string
+array, `children` or `entrySymbol` field may need a new comptime branch in
+`feature[T]` (it reflects `fields` / `gaps` / `dependsOn` as string arrays,
+`children` as nested nodes, `entrySymbol` as the entry record, and every other
+field as a string). The shape-name token is itself a floor cost: a catalog node
+writes `ShapeWithEntrySymbolDependsOnChildren { ... }` where TS writes
+`feature({ ... })` — the name repeats the keys below it; systematic and
+unambiguous, but verbose. That is the floor: nesting is visible and there is no
+imperative state-machine chain, yet parity with the TS record literal is not
+claimed.
 
 ## Imperative builder (kept as escape hatch)
 
