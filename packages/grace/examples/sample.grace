@@ -1,8 +1,9 @@
 // Native Grace feature-map example: emits packages/grace/examples/sample.json.
 // Run from packages/grace: grace run examples/sample.grace > examples/sample.json
+// Nodes are generic shape struct literals: feature(segment, Shape { key: value, ... }).
 
 use std.io
-use lib.{MapDoc, area, node, label, status, does, entry, entry_symbol, depends_on, fields, expect, children}
+use lib.{MapDoc, EntrySymbol, ShapeBase, ShapeWithDependsOn, ShapeWithFields, ShapeWithEntrySymbolDependsOnChildren, area, feature, label}
 
 fn build() -> MapDoc {
     MapDoc {
@@ -14,50 +15,53 @@ fn build() -> MapDoc {
         ],
         areas: [
             area("storefront", "Storefront", [
-                node("home", [
-                    status("live"),
-                    does("landing page"),
-                    entry("src/home.ts"),
-                    expect("the landing page renders"),
-                ]),
-                node("catalog", [
-                    status("live"),
-                    does("browse every fish"),
-                    entry_symbol("src/catalog.ts", "Catalog"),
-                    depends_on(["storefront-home"]),
-                    expect("an empty filter result shows the empty state"),
-                    children([
-                        node("filter", [
-                            status("live"),
-                            does("narrows the catalog"),
-                            entry("src/filter.ts"),
-                            depends_on(["storefront-catalog"]),
-                            expect("choosing salmon keeps only salmon"),
-                        ]),
-                        node("sort", [
-                            status("wip"),
-                            does("orders the grid"),
-                            entry("src/sort.ts"),
-                            depends_on(["storefront-catalog-filter"]),
-                            expect("switching sort reorders the grid"),
-                        ]),
-                    ]),
-                ]),
-                node("promo", [
-                    status("stub"),
-                    does("seasonal banner"),
-                    entry("src/promo.ts"),
-                    expect("the banner hides when there is no promotion"),
-                ]),
+                feature("home", ShapeBase {
+                    status: "live",
+                    does: "landing page",
+                    entry: "src/home.ts",
+                    expect: "the landing page renders",
+                }),
+                feature("catalog", ShapeWithEntrySymbolDependsOnChildren {
+                    status: "live",
+                    does: "browse every fish",
+                    entrySymbol: EntrySymbol {
+                        file: "src/catalog.ts",
+                        symbol: "Catalog",
+                    },
+                    dependsOn: ["storefront-home"],
+                    expect: "an empty filter result shows the empty state",
+                    children: [
+                        feature("filter", ShapeWithDependsOn {
+                            status: "live",
+                            does: "narrows the catalog",
+                            entry: "src/filter.ts",
+                            dependsOn: ["storefront-catalog"],
+                            expect: "choosing salmon keeps only salmon",
+                        }),
+                        feature("sort", ShapeWithDependsOn {
+                            status: "wip",
+                            does: "orders the grid",
+                            entry: "src/sort.ts",
+                            dependsOn: ["storefront-catalog-filter"],
+                            expect: "switching sort reorders the grid",
+                        }),
+                    ],
+                }),
+                feature("promo", ShapeBase {
+                    status: "stub",
+                    does: "seasonal banner",
+                    entry: "src/promo.ts",
+                    expect: "the banner hides when there is no promotion",
+                }),
             ]),
             area("data", "Data", [
-                node("schema", [
-                    status("live"),
-                    does("the tables behind the shop"),
-                    entry("src/schema.sql"),
-                    fields(["fish", "stock"]),
-                    expect("orders keep the price at the time of sale"),
-                ]),
+                feature("schema", ShapeWithFields {
+                    status: "live",
+                    does: "the tables behind the shop",
+                    entry: "src/schema.sql",
+                    fields: ["fish", "stock"],
+                    expect: "orders keep the price at the time of sale",
+                }),
             ]),
         ],
     }

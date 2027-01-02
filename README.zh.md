@@ -200,27 +200,83 @@ storefront: "Storefront" {
 }
 ```
 
-**Grace** —— [`packages/grace/examples/sample.grace`](packages/grace/examples/sample.grace)：`MapDoc` 字面量里放 `area(...)` / `node(segment, [fields...])` 调用。Grace 表达不了 TS 记录字面量 —— 没有可省略可选字段的 struct 字面量、没有默认参数、没有 struct spread（在 grace 0.5.7 上实测过；见 [`packages/grace/README.md`](packages/grace/README.md) 里的 floor 说明）。选定的写法保持嵌套可见、保留声明顺序，但每个字段是具名 builder 调用（`status("live")`、`children([...])`）而不是 `key: value`。不声称与 TS 形状对齐 —— 这就是 Grace 的 floor。
+**Grace** —— [`packages/grace/examples/sample.grace`](packages/grace/examples/sample.grace)：下面是该示例的完整逐字拷贝（注释、`use`、`build()` 和 `main()`）—— `MapDoc` struct 字面量里每个节点是一个 `feature(segment, Shape { ... })` 调用：节点字段写成 shape struct 字面量，由 `feature[T]` 在 comptime 反射，`children` 内联嵌套。Grace 表达不了 TS 记录字面量 —— 没有可省略可选字段的 struct 字面量、没有字段默认值、没有 struct spread、没有具名参数或默认参数语义（在 grace 0.5.7 上实测；证据在 `packages/grace/probes/must_fail/`，见 [`packages/grace/README.md`](packages/grace/README.md) 的 floor 说明）：struct 字面量必须写全每个已声明字段（`error[missing_field]`），调用标签只是位置参数（`error[arity_mismatch]`），所以 C6 为每种 key 组合用一个 shape struct —— `lib` 自带常用 `Shape*` 形状，新 key 组合需要新 shape，新词汇可能需要在 `feature[T]` 里新增 comptime 分支。shape 名本身也是 floor 的代价：catalog 节点必须写 `ShapeWithEntrySymbolDependsOnChildren { ... }`，而 TS 写的是 `feature({ ... })` —— 名字复述了下面的 key；系统化、无歧义，但偏啰嗦。不声称与 TS 形状对齐 —— 这就是 Grace 的 floor。
 
 ```grace
-area("storefront", "Storefront", [
-    node("catalog", [
-        status("live"),
-        does("browse every fish"),
-        entry_symbol("src/catalog.ts", "Catalog"),
-        depends_on(["storefront-home"]),
-        expect("an empty filter result shows the empty state"),
-        children([
-            node("filter", [
-                status("live"),
-                does("narrows the catalog"),
-                entry("src/filter.ts"),
-                depends_on(["storefront-catalog"]),
-                expect("choosing salmon keeps only salmon"),
+// Native Grace feature-map example: emits packages/grace/examples/sample.json.
+// Run from packages/grace: grace run examples/sample.grace > examples/sample.json
+// Nodes are generic shape struct literals: feature(segment, Shape { key: value, ... }).
+
+use std.io
+use lib.{MapDoc, EntrySymbol, ShapeBase, ShapeWithDependsOn, ShapeWithFields, ShapeWithEntrySymbolDependsOnChildren, area, feature, label}
+
+fn build() -> MapDoc {
+    MapDoc {
+        statuses: ["live", "wip", "stub"],
+        labels: [
+            label("live", "可用"),
+            label("wip", "进行中"),
+            label("stub", "占位"),
+        ],
+        areas: [
+            area("storefront", "Storefront", [
+                feature("home", ShapeBase {
+                    status: "live",
+                    does: "landing page",
+                    entry: "src/home.ts",
+                    expect: "the landing page renders",
+                }),
+                feature("catalog", ShapeWithEntrySymbolDependsOnChildren {
+                    status: "live",
+                    does: "browse every fish",
+                    entrySymbol: EntrySymbol {
+                        file: "src/catalog.ts",
+                        symbol: "Catalog",
+                    },
+                    dependsOn: ["storefront-home"],
+                    expect: "an empty filter result shows the empty state",
+                    children: [
+                        feature("filter", ShapeWithDependsOn {
+                            status: "live",
+                            does: "narrows the catalog",
+                            entry: "src/filter.ts",
+                            dependsOn: ["storefront-catalog"],
+                            expect: "choosing salmon keeps only salmon",
+                        }),
+                        feature("sort", ShapeWithDependsOn {
+                            status: "wip",
+                            does: "orders the grid",
+                            entry: "src/sort.ts",
+                            dependsOn: ["storefront-catalog-filter"],
+                            expect: "switching sort reorders the grid",
+                        }),
+                    ],
+                }),
+                feature("promo", ShapeBase {
+                    status: "stub",
+                    does: "seasonal banner",
+                    entry: "src/promo.ts",
+                    expect: "the banner hides when there is no promotion",
+                }),
             ]),
-        ]),
-    ]),
-]),
+            area("data", "Data", [
+                feature("schema", ShapeWithFields {
+                    status: "live",
+                    does: "the tables behind the shop",
+                    entry: "src/schema.sql",
+                    fields: ["fish", "stock"],
+                    expect: "orders keep the price at the time of sale",
+                }),
+            ]),
+        ],
+    }
+}
+
+fn main() -> i64 {
+    let doc = build()
+    io.print(doc.canonical_json())
+    0
+}
 ```
 
 Grace 在 conformance 里同样是可选语言：`conformance/run-grace.sh` 已接入 `run-all.sh`，但只有 `GRACE` 指向已构建的编译器时才跑，且它的 Tier 2 视图只做冒烟测试、没有 golden diff（见[各语言包](#各语言包)）。

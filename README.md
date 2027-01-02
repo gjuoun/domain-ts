@@ -200,27 +200,83 @@ storefront: "Storefront" {
 }
 ```
 
-**Grace** — [`packages/grace/examples/sample.grace`](packages/grace/examples/sample.grace): a `MapDoc` literal of `area(...)` / `node(segment, [fields...])` calls. Grace cannot express the TS record literal — no optional-key struct literal, no default arguments, no struct spread (probed on grace 0.5.7; see the floor note in [`packages/grace/README.md`](packages/grace/README.md)). The chosen form keeps nesting visible and preserves declaration order, with each field a named builder call (`status("live")`, `children([...])`) instead of `key: value`. Parity with the TS shape is not claimed — that is the Grace floor.
+**Grace** — [`packages/grace/examples/sample.grace`](packages/grace/examples/sample.grace): the whole example copied verbatim below (comment, `use`, `build()` and `main()`) — a `MapDoc` struct literal whose areas hold one `feature(segment, Shape { ... })` call per node, each node a shape struct literal reflected at comptime by `feature[T]` with `children` nested inline. Grace cannot express the TS record literal — no optional-key struct literal, no field defaults, no struct spread, no named-argument or default-parameter semantics (probed on grace 0.5.7; evidence in `packages/grace/probes/must_fail/`, see the floor note in [`packages/grace/README.md`](packages/grace/README.md)): struct literals require every declared field (`error[missing_field]`) and call labels are positional (`error[arity_mismatch]`), so C6 uses one shape struct per key combination — `lib` ships common `Shape*` shapes, a new key combination needs a new shape, and new vocabulary may need a new comptime branch in `feature[T]`. The shape-name token itself is a floor cost: a catalog node must write `ShapeWithEntrySymbolDependsOnChildren { ... }` where TS writes `feature({ ... })` — the name repeats the keys below it; systematic and unambiguous, but verbose. Parity with the TS shape is not claimed — that is the Grace floor.
 
 ```grace
-area("storefront", "Storefront", [
-    node("catalog", [
-        status("live"),
-        does("browse every fish"),
-        entry_symbol("src/catalog.ts", "Catalog"),
-        depends_on(["storefront-home"]),
-        expect("an empty filter result shows the empty state"),
-        children([
-            node("filter", [
-                status("live"),
-                does("narrows the catalog"),
-                entry("src/filter.ts"),
-                depends_on(["storefront-catalog"]),
-                expect("choosing salmon keeps only salmon"),
+// Native Grace feature-map example: emits packages/grace/examples/sample.json.
+// Run from packages/grace: grace run examples/sample.grace > examples/sample.json
+// Nodes are generic shape struct literals: feature(segment, Shape { key: value, ... }).
+
+use std.io
+use lib.{MapDoc, EntrySymbol, ShapeBase, ShapeWithDependsOn, ShapeWithFields, ShapeWithEntrySymbolDependsOnChildren, area, feature, label}
+
+fn build() -> MapDoc {
+    MapDoc {
+        statuses: ["live", "wip", "stub"],
+        labels: [
+            label("live", "可用"),
+            label("wip", "进行中"),
+            label("stub", "占位"),
+        ],
+        areas: [
+            area("storefront", "Storefront", [
+                feature("home", ShapeBase {
+                    status: "live",
+                    does: "landing page",
+                    entry: "src/home.ts",
+                    expect: "the landing page renders",
+                }),
+                feature("catalog", ShapeWithEntrySymbolDependsOnChildren {
+                    status: "live",
+                    does: "browse every fish",
+                    entrySymbol: EntrySymbol {
+                        file: "src/catalog.ts",
+                        symbol: "Catalog",
+                    },
+                    dependsOn: ["storefront-home"],
+                    expect: "an empty filter result shows the empty state",
+                    children: [
+                        feature("filter", ShapeWithDependsOn {
+                            status: "live",
+                            does: "narrows the catalog",
+                            entry: "src/filter.ts",
+                            dependsOn: ["storefront-catalog"],
+                            expect: "choosing salmon keeps only salmon",
+                        }),
+                        feature("sort", ShapeWithDependsOn {
+                            status: "wip",
+                            does: "orders the grid",
+                            entry: "src/sort.ts",
+                            dependsOn: ["storefront-catalog-filter"],
+                            expect: "switching sort reorders the grid",
+                        }),
+                    ],
+                }),
+                feature("promo", ShapeBase {
+                    status: "stub",
+                    does: "seasonal banner",
+                    entry: "src/promo.ts",
+                    expect: "the banner hides when there is no promotion",
+                }),
             ]),
-        ]),
-    ]),
-]),
+            area("data", "Data", [
+                feature("schema", ShapeWithFields {
+                    status: "live",
+                    does: "the tables behind the shop",
+                    entry: "src/schema.sql",
+                    fields: ["fish", "stock"],
+                    expect: "orders keep the price at the time of sale",
+                }),
+            ]),
+        ],
+    }
+}
+
+fn main() -> i64 {
+    let doc = build()
+    io.print(doc.canonical_json())
+    0
+}
 ```
 
 Grace is also optional in conformance: `conformance/run-grace.sh` is wired into `run-all.sh` but skipped unless `GRACE` points at a built compiler, and its Tier 2 views are smoke-tested without a golden diff (see [Language packages](#language-packages)).
