@@ -1190,6 +1190,156 @@ pub fn label(take status_value: str, take text: str) -> Label {
     Label { status: status_value, text: text }
 }
 
+// ---------------------------------------------------------------------------
+// Generic shape struct literals + comptime field reflection (C6)
+// ---------------------------------------------------------------------------
+//
+// Grace 0.5.7 has no optional struct fields (error[missing_field] when a key is
+// omitted), so a node shape declares exactly the keys present on its nodes, in
+// canonical JSON key order. `feature[T](segment, spec)` reflects
+// `Type.fields(T)` at comptime and emits one Field per declared field, so the
+// literal's `key: value` order is the canonical JSON field order.
+//
+// Shape naming is systematic: `ShapeBase` carries status/does/entry/expect;
+// `ShapeWith...` lists the extra keys in canonical order (`entrySymbol`
+// replaces the string `entry` and emits the `entry: { file, symbol }` record;
+// other extras are api, dependsOn, fields, gaps, children). The provided
+// `Shape*` catalogue covers only 8 key combinations (`ShapeBase`,
+// `ShapeWithDependsOn`, `ShapeWithFields`,
+// `ShapeWithEntrySymbolDependsOnChildren`, `ShapeWithApi`, `ShapeWithChildren`,
+// `ShapeWithApiChildren`, `ShapeWithGaps`); combinations such as api+dependsOn,
+// entrySymbol+children without dependsOn, and fields+children are not provided
+// and need a caller-declared shape struct. Any struct declared by a caller works
+// with `feature[T]` as long as its field names and types match the reflection
+// branches below: `str` for string fields, `StrVec` for `fields`/`gaps`/
+// `dependsOn`, `Vec[Node]` for `children`, and an `EntrySymbol`-like struct with
+// `file`/`symbol` fields for `entrySymbol`.
+
+/// Nested `entry: { file, symbol }` value used by a shape's `entrySymbol` field.
+pub struct EntrySymbol {
+    pub file: str,
+    pub symbol: str,
+}
+
+/// Leaf shape: status, does, entry, expect.
+pub struct ShapeBase {
+    pub status: str,
+    pub does: str,
+    pub entry: str,
+    pub expect: str,
+}
+
+/// Leaf shape that also depends on other nodes: status, does, entry, dependsOn, expect.
+pub struct ShapeWithDependsOn {
+    pub status: str,
+    pub does: str,
+    pub entry: str,
+    pub dependsOn: StrVec,
+    pub expect: str,
+}
+
+/// Leaf shape that lists the data fields it owns: status, does, entry, fields, expect.
+pub struct ShapeWithFields {
+    pub status: str,
+    pub does: str,
+    pub entry: str,
+    pub fields: StrVec,
+    pub expect: str,
+}
+
+/// Parent shape with an entry symbol, dependencies and children:
+/// status, does, entrySymbol (emits entry record), dependsOn, expect, children.
+pub struct ShapeWithEntrySymbolDependsOnChildren {
+    pub status: str,
+    pub does: str,
+    pub entrySymbol: EntrySymbol,
+    pub dependsOn: StrVec,
+    pub expect: str,
+    pub children: Vec[Node],
+}
+
+/// Shape with an API endpoint: status, does, entry, api, expect.
+pub struct ShapeWithApi {
+    pub status: str,
+    pub does: str,
+    pub entry: str,
+    pub api: str,
+    pub expect: str,
+}
+
+/// Shape with children: status, does, entry, expect, children.
+pub struct ShapeWithChildren {
+    pub status: str,
+    pub does: str,
+    pub entry: str,
+    pub expect: str,
+    pub children: Vec[Node],
+}
+
+/// Shape with an API endpoint and children: status, does, entry, api, expect, children.
+pub struct ShapeWithApiChildren {
+    pub status: str,
+    pub does: str,
+    pub entry: str,
+    pub api: str,
+    pub expect: str,
+    pub children: Vec[Node],
+}
+
+/// Shape with known gaps: status, does, entry, expect, gaps.
+pub struct ShapeWithGaps {
+    pub status: str,
+    pub does: str,
+    pub entry: str,
+    pub expect: str,
+    pub gaps: StrVec,
+}
+
+fn dup_fields(fs: Vec[Field]) -> Vec[Field] {
+    var out: Vec[Field] = []
+    var i: i64 = 0
+    while i < fs.len() {
+        let f = fs[i]
+        let kids = dup_nodes(f.children)
+        out.push(Field { name: dup(f.name), kind: f.kind, value: dup(f.value), children: kids })
+        i += 1
+    }
+    out
+}
+
+fn dup_nodes(ns: Vec[Node]) -> Vec[Node] {
+    var out: Vec[Node] = []
+    var i: i64 = 0
+    while i < ns.len() {
+        let n = ns[i]
+        let fs = dup_fields(n.fields)
+        out.push(Node { segment: dup(n.segment), fields: fs })
+        i += 1
+    }
+    out
+}
+
+/// Build one node from a shape struct literal; fields are reflected at comptime
+/// in declaration order (string fields emit JSON strings, `fields`/`gaps`/
+/// `dependsOn` emit JSON string arrays, `children` nests child nodes,
+/// `entrySymbol` emits the `entry` file+symbol record).
+pub fn feature[T](segment: str, spec: T) -> Node {
+    var flds: Vec[Field] = []
+    comptime for f in Type.fields(T) {
+        comptime if f.name == "fields" || f.name == "gaps" || f.name == "dependsOn" {
+            flds.push(string_array(dup(f.name), copy_strings(spec.(f))))
+        } else if f.name == "children" {
+            flds.push(children(dup_nodes(spec.(f))))
+        } else if f.name == "entrySymbol" {
+            let v = spec.(f)
+            flds.push(entry_symbol(dup(v.file), dup(v.symbol)))
+        } else {
+            flds.push(field(dup(f.name), dup(spec.(f))))
+        }
+    }
+    node(dup(segment), flds)
+}
+
 fn emit_node_fields(mut jb: JsonBuilder, field_list: Vec[Field]) {
     var fi: i64 = 0
     while fi < field_list.len() {
